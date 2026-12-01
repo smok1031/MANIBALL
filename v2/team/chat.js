@@ -35,7 +35,7 @@ async function chatLoadExtra() {
     const { data } = await sb.rpc("chat_merc_rooms");
     CH.merc = Array.isArray(data) ? data : [];
     const rooms = CH.merc.map(m => ({ team: m.team, room: m.room }))
-      .concat(isAdmin() ? Object.values(S.events).filter(e => e.xmatch && e.xmatch.team).map(e => matchHost(e)).filter(h => h.team !== S.tid) : []);
+      .concat(MATCH_ROOM && isAdmin() ? Object.values(S.events).filter(e => e.xmatch && e.xmatch.team).map(e => matchHost(e)).filter(h => h.team !== S.tid) : []);
     for (const h of rooms) {
       const { data: rows } = await sb.from("chat").select("id,team_id,room,user_id,name,body,masked,hidden,kind,photos,created_at").eq("team_id", h.team).eq("room", h.room).order("id", { ascending: false }).limit(500);
       (rows || []).forEach(r => { CH.rows[r.id] = r; });
@@ -71,7 +71,9 @@ const ended = e => Date.now() >= evEnd(e).getTime();
 const isOpen = e => !!e && !isCanceled(e) && datedUp(e) && Date.now() >= openAt(e);
 const isLocked = e => !!e && !isCanceled(e) && datedUp(e) && Date.now() < openAt(e);
 const roomsUp = () => Object.values(S.events).filter(e => datedUp(e)).sort((a, b) => evStart(a) - evStart(b));
-const roomsMatch = () => Object.values(S.events).filter(e => e.xmatch && e.xmatch.team && datedUp(e)).sort((a, b) => evStart(a) - evStart(b));
+// 매칭 방(상대 팀 운영진과 대화)은 아직 쓰지 않기로 해서 꺼 둔다 (2026-12-01, 시안 4-6에서도 뺌). 다시 쓰려면 true
+const MATCH_ROOM = false;
+const roomsMatch = () => !MATCH_ROOM ? [] : Object.values(S.events).filter(e => e.xmatch && e.xmatch.team && datedUp(e)).sort((a, b) => evStart(a) - evStart(b));
 const mercUp = () => (CH.merc || []).filter(m => m.ev && datedUp(m.ev));
 const titleOf = e => `${md(e.date)} ${wd(e.date)} ${evName(e)}`;
 const adminView = () => isAdmin() && viewMode() === "admin";
@@ -83,7 +85,7 @@ function matchHost(e) { const o = e.xmatch.team; return S.tid < o ? { team: S.ti
 function rd(key) {
   if (key === "all") return { key, kind: "all", team: S.tid, room: "all", title: `${teamName()} 전체 대화방` };
   if (key === "ops") return isAdmin() ? { key, kind: "ops", team: S.tid, room: "ops", title: `${teamName()} 운영진 대화방` } : null;
-  if (key.startsWith("m-")) { const e = S.events[key.slice(2)]; if (!e || !e.xmatch || !e.xmatch.team || !datedUp(e)) return null; const h = matchHost(e); return { key, kind: "match", team: h.team, room: h.room, e, title: `${e.opponent || "상대 팀"} 매칭 방` }; }
+  if (key.startsWith("m-")) { if (!MATCH_ROOM) return null; const e = S.events[key.slice(2)]; if (!e || !e.xmatch || !e.xmatch.team || !datedUp(e)) return null; const h = matchHost(e); return { key, kind: "match", team: h.team, room: h.room, e, title: `${e.opponent || "상대 팀"} 매칭 방` }; }
   if (key.startsWith("x~")) { const [, t, r] = key.split("~"); const m = mercUp().find(x => x.team === t && x.room === r); if (!m) return null; return { key, kind: "merc", team: t, room: r, e: m.ev, m, title: `${m.tname} ${titleOf(m.ev)}` }; }
   const e = S.events[key]; if (!e || !datedUp(e)) return null; return { key, kind: "ev", team: S.tid, room: key, e, title: titleOf(e) };
 }
