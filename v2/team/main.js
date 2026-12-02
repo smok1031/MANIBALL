@@ -1269,7 +1269,7 @@ document.addEventListener("input", ev => {
   else if (t.dataset.opt != null) { const o = (S.form.opts || [])[Number(t.dataset.opt)]; if (o) o[t.dataset.f || "label"] = t.value; }
 });
 // 일정 날짜와 시작 시간을 바꾸면 투표 마감 안내 문장도 다시 그린다
-document.addEventListener("change", ev => { const t = ev.target; if (["date", "time", "voteH", "openDate"].includes(t.dataset.bind) && /^\/(new|edit\/.+)$/.test(route())) render();
+document.addEventListener("change", ev => { const t = ev.target; if (["date", "time", "voteH", "openDate", "oh", "rh1", "rh2"].includes(t.dataset.bind) && /^\/(new|edit\/.+)$/.test(route())) render();
   if (t.dataset.bind === "xtotal") render(); }); // 구인 글 구장비를 적으면 한 명당 용병비를 다시 계산
 const ACT = {
   closeSheet: (t, ev) => { if (ev.target === t || t.tagName === "BUTTON") closeSheet(); },

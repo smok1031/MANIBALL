@@ -508,6 +508,21 @@ function aMerc(id) {
   </div>${nav("일정")}`;
 }
 const nextDate = () => { const last = Object.values(S.events).sort((a, b) => b.date.localeCompare(a.date))[0]; const dow = last ? new Date(last.date + "T00:00:00Z").getUTCDay() : 6; let d = new Date(todayStr() + "T00:00:00Z"); for (let i = 0; i < 8; i++) { d = new Date(d.getTime() + 864e5); if (d.getUTCDay() === dow) break; } return d.toISOString().slice(0, 10); };
+// 투표 여는 때 (시안 4-2-2, 2026-12-01): 바로 / 시간 정하기 / 랜덤. 랜덤은 그날 정한 시간 사이 아무 때나 열려서 미리 기다렸다 누르는 사람만 유리하지 않게
+// start: 열리는 때(랜덤은 가장 이른 때), end: 랜덤의 끝, line: 아래 안내 글, bad: 고쳐야 할 때
+function openOf(f) {
+  const om = f.om === "at" || f.om === "rand" ? f.om : "now"; const d = /^\d{4}-\d{2}-\d{2}$/.test(f.openDate || "") ? f.openDate : "";
+  if (om === "now") return { om, start: 0, line: "올리자마자 투표를 받아요." };
+  if (!d) return { om, start: 0, bad: "여는 날을 골라 주세요." };
+  const at = h => new Date(d + "T00:00:00+09:00").getTime() + h * 3600e3; const gd = f.date ? new Date(f.date + "T23:59:59+09:00").getTime() : 0;
+  let r;
+  if (om === "at") { const h = Number(f.oh); if (!(Number.isInteger(h) && h >= 1 && h <= 12)) return { om, start: 0, bad: "시는 1부터 12 사이로 적어 주세요." };
+    const t = at(to24(f.oap === "am" ? "am" : "pm", h)); r = { om, start: t, line: `${md(d)} ${f.oap === "am" ? "오전" : "오후"} ${h}시에 투표가 열려요. 팀원에게 알림이 가요.` }; }
+  else { const h1 = Number(f.rh1), h2 = Number(f.rh2); if (!(Number.isInteger(h1) && Number.isInteger(h2) && h1 >= 0 && h1 <= 23 && h2 >= 1 && h2 <= 24 && h1 < h2)) return { om, start: 0, bad: "시간은 0시부터 24시 사이로, 앞이 더 작게 적어 주세요." };
+    r = { om, start: at(h1), end: at(h2), d, h1, h2, line: `${md(d)} ${h1}시 ~ ${h2}시 사이 아무 때나 열려요. 정확한 시각은 열릴 때까지 운영진도 몰라요. 열리면 팀원에게 알림이 가요.` }; }
+  if (gd && r.start > gd) return { om, start: 0, bad: "투표가 경기 날보다 늦게 열려요. 날짜를 앞당겨 주세요." };
+  return r;
+}
 // 일정 올리기의 투표 마감: 경기 시작보다 늦거나 투표 시작일보다 앞이면 올릴 수 없다
 function deadlineOf(f) {
   const voteTime = String(to24(f.voteAp, f.voteH)).padStart(2, "0") + ":00";
@@ -515,19 +530,25 @@ function deadlineOf(f) {
   const st = new Date(f.date + "T" + f.time + ":00+09:00").getTime();
   const raw = new Date(f.date + "T" + voteTime + ":00+09:00").getTime() - (Math.max(0, Math.min(14, Number(f.voteDays) || 0))) * 864e5;
   if (raw > st) return { t: raw, bad: "마감이 경기 시작보다 늦어요. 며칠 전이나 시각을 바꿔 주세요." };
-  if (f.openDate && raw < new Date(f.openDate + "T00:00:00+09:00").getTime()) return { t: raw, bad: "마감이 투표 시작일보다 앞이에요. 날짜를 바꿔 주세요." };
+  const op = openOf(f); if (op.start && raw < op.start) return { t: raw, bad: "마감이 투표 여는 때보다 앞이에요. 날짜나 마감 시각을 바꿔 주세요." };
   return { t: raw, bad: "" };
+}
+// 저장된 일정의 투표 여는 때를 고치기 칸으로 (예전 일정은 날짜만 있어서 그날 0시)
+function openInit(e) {
+  const w = e && e.openWin; if (w && /^\d{4}-\d{2}-\d{2}$/.test(w.d || "")) return { om: "rand", openDate: w.d, rh1: String(w.h1), rh2: String(w.h2), oap: "pm", oh: "" };
+  if (e && e.openAt) { const t = h12(new Date(Date.parse(e.openAt) + 9 * 3600e3).toISOString().slice(11, 16)); return { om: "at", openDate: kstDate(e.openAt), oap: t.ap, oh: String(t.h), rh1: "", rh2: "" }; }
+  return { om: "now", openDate: "", oap: "pm", oh: "", rh1: "", rh2: "" };
 }
 export function eventFormInit(id) {
   const e = id ? S.events[id] : null;
   const v = h12(e ? (e.voteClose === "eve" && /^\d\d:\d\d$/.test(e.voteTime || "") ? e.voteTime : e.voteClose === "eve21" ? "21:00" : pol("voteTime")) : pol("voteTime"));
   const vdays = e ? (e.voteClose === "days" ? voteDaysOf(e) : e.voteClose === "start" ? 0 : 1) : ((S.settings || {}).voteClose === "days" ? voteDaysOf(S.settings) : 1);
-  S.form = e ? { type: e.type, date: e.date, time: e.time || "", end: e.end || "", place: e.place || "", opponent: e.opponent || "", oppTbd: e.type === "match" && !e.opponent, oppKit: isKit(e.oppKit) ? e.oppKit : "", kit: e.kit === "home" || e.kit === "away" ? e.kit : "", cap: String(Number(e.cap) || ""), openDate: e.openAt ? kstDate(e.openAt) : "", voteDays: String(vdays), voteAp: v.ap, voteH: String(v.h), cb: String(cbOf(e)) }
-    : { type: "match", date: nextDate(), time: "", end: "", place: "", opponent: "", oppTbd: false, oppKit: "", kit: "", cap: String(pol("cap")), openDate: "", voteDays: String(vdays), voteAp: v.ap, voteH: String(v.h), cb: String(pol("checkBefore")) };
+  S.form = e ? { type: e.type, date: e.date, time: e.time || "", end: e.end || "", place: e.place || "", opponent: e.opponent || "", oppTbd: e.type === "match" && !e.opponent, oppKit: isKit(e.oppKit) ? e.oppKit : "", kit: e.kit === "home" || e.kit === "away" ? e.kit : "", cap: String(Number(e.cap) || ""), ...openInit(e), voteDays: String(vdays), voteAp: v.ap, voteH: String(v.h), cb: String(cbOf(e)) }
+    : { type: "match", date: nextDate(), time: "", end: "", place: "", opponent: "", oppTbd: false, oppKit: "", kit: "", cap: String(pol("cap")), ...openInit(null), voteDays: String(vdays), voteAp: v.ap, voteH: String(v.h), cb: String(pol("checkBefore")) };
 }
 function aEventForm(id) {
   const e = id ? S.events[id] : null; if (id && !e) return null; const f = S.form; const scrim = f.type === "scrim";
-  const tb = (v, l) => `<button type="button" class="box${f.type === v ? " inkbox" : ""}" data-act="aPick" data-k="type" data-v="${v}" aria-pressed="${f.type === v}" style="align-items:center;padding:12px;border-radius:12px;font-weight:700;${f.type === v ? `box-shadow:4px 4px 0 ${C.ink};transform:rotate(-1.5deg)` : ""}">${l}</button>`;
+  const tb = (v, l) => `<button type="button" class="box${f.type === v ? " inkbox" : ""}" data-act="aPick" data-k="type" data-v="${v}" aria-pressed="${f.type === v}" style="align-items:center;justify-content:center;height:48px;padding:0 12px;border-radius:8px;font-weight:700;transition:transform .36s cubic-bezier(.3,1.6,.5,1),box-shadow .36s cubic-bezier(.3,1.6,.5,1);${f.type === v ? "transform:translate(-3px,-3px);box-shadow:3px 3px 0 #14BBC2" : "transform:none;box-shadow:0 0 0 #14BBC2"}">${l}</button>`;
   const apb = v => `<button type="button" class="chip${f.voteAp === v ? " on" : ""}" data-act="aPick" data-k="voteAp" data-v="${v}" style="min-height:44px;padding:0 8px">${v === "am" ? "오전" : "오후"}</button>`;
   return `${hd(id ? "일정 고치기" : "일정 올리기", back(id ? "#/manage/" + id : "#/schedule"), { sub: id ? evLabel(e) : "올리면 팀원에게 알림이 가요" })}<div class="body evform" style="gap:16px">
     <div class="fld ef-kind"><span class="lb">종류</span>${scrim ? `<b style="font-size:16px">내전</b>` : `<div class="grid2 tbk" style="padding:4px">${tb("match", "경기")}${tb("training", "훈련")}</div><span class="note">내전은 직접 만들지 않아요. 상대가 미정인 일정에 사람이 모이면 정해요.</span>`}</div>
@@ -541,12 +562,19 @@ function aEventForm(id) {
       <div class="fld ef-kit2"><span class="lb">우리 유니폼</span><div class="grid2">${kb("home", "HOME")}${kb("away", "AWAY")}</div><span class="note">HOME, AWAY 색은 팀 설정에서 정해요. 라인업 화면의 유니폼이 이 색으로 보여요.</span></div>`; })() : ""}
     <div class="ef-bot" style="border-top:2px solid ${C.ink};display:flex;flex-direction:column;gap:12px;padding-top:16px;font-size:16px">
       ${scrim ? "" : `<div class="row ef-cap" style="gap:8px"><span style="width:52px">정원</span>${numInp("cap", f.cap)}<span>명, 넘으면 대기로</span></div>`}
-      <div class="row ef-open" style="gap:8px"><span style="width:52px">투표는</span><input class="inp bc" type="date" data-bind="openDate" value="${esc(f.openDate || "")}" style="width:170px;flex:none;font-size:16px"><span>부터 받아요</span></div>
+      ${(() => { const op = openOf(f); const seg = [["now", "바로"], ["at", "시간 정하기"], ["rand", "랜덤"]].map(([k, l], i) => `<button type="button" data-act="aPick" data-k="om" data-v="${k}" aria-pressed="${op.om === k}" style="height:42px;border:0;${i ? `border-left:2px solid ${C.ink};` : ""}font:700 15px 'IBM Plex Sans KR',sans-serif;background:${op.om === k ? C.ink : C.white};color:${op.om === k ? C.bg : C.ink}">${l}</button>`).join("");
+        const oapb = v => `<button type="button" data-act="aPick" data-k="oap" data-v="${v}" aria-pressed="${(f.oap === "am" ? "am" : "pm") === v}" style="height:40px;min-width:56px;border:0;${v === "pm" ? `border-left:2px solid ${C.ink};` : ""}font:700 16px 'IBM Plex Sans KR',sans-serif;background:${(f.oap === "am" ? "am" : "pm") === v ? C.ink : C.white};color:${(f.oap === "am" ? "am" : "pm") === v ? C.bg : C.ink}">${v === "am" ? "오전" : "오후"}</button>`;
+        const dateIn = lbl => `<input class="inp bc" type="date" data-bind="openDate" aria-label="${lbl}" value="${esc(f.openDate || "")}" style="flex:1 1 150px;min-width:150px;font-size:18px">`;
+        return `<div class="fld ef-open" role="group" aria-label="투표 여는 때" style="gap:10px;border:2px solid ${C.ink};border-radius:12px;background:${C.white};padding:12px"><b style="font-size:14px">투표 여는 때</b>
+          <span style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:2px solid ${C.ink};border-radius:10px;overflow:hidden">${seg}</span>
+          ${op.om === "at" ? `<span class="row" style="gap:8px;flex-wrap:wrap">${dateIn("투표 여는 날")}<span style="display:inline-flex;border:2px solid ${C.ink};border-radius:10px;overflow:hidden">${oapb("am")}${oapb("pm")}</span>${numInp("oh", f.oh, false, 56)}<span>시</span></span>` : ""}
+          ${op.om === "rand" ? `<span class="row" style="gap:6px;flex-wrap:wrap">${dateIn("랜덤으로 여는 날")}</span><span class="row" style="gap:6px;flex-wrap:wrap">${numInp("rh1", f.rh1, false, 56)}<span>시 ~</span>${numInp("rh2", f.rh2, false, 56)}<span>시 사이</span><span style="font-size:12px;color:${C.sub}">(0~24시)</span></span>` : ""}
+          <span style="font-size:13px;line-height:1.5;${op.bad ? "color:#A3361F;font-weight:700" : ""}"${op.bad ? ' role="alert"' : ""}>${esc(op.bad || op.line)}</span></div>`; })()}
       ${(() => { const dl = deadlineOf(f); const vdn = Number(f.voteDays) || 0; const lbl = `경기 ${vdn ? vdn + "일 전" : "당일"} ${f.voteAp === "am" ? "오전" : "오후"} ${Number(f.voteH) || 9}시에 마감돼요.`;
         const note = dl.bad ? dl.bad : f.date && /^\d\d:\d\d$/.test(f.time || "") ? `${hmK(dl.t)}에 마감돼요.` : lbl + " 날짜를 고르면 마감 날짜가 여기 나와요.";
         return `<div class="dlbox${dl.bad ? " bad" : ""}"><b>투표 마감</b><div class="row" style="gap:8px"><span>경기</span>${dayStep("voteDays", f.voteDays)}</div><div class="row" style="gap:8px;flex-wrap:wrap">${apb("am")}${apb("pm")}${numInp("voteH", f.voteH)}<span>시에 마감</span></div><span class="note"${dl.bad ? ' role="alert"' : ""}>${esc(note)}</span></div>`; })()}
       <div class="row ef-cb" style="gap:8px"><span style="width:52px">시작</span>${numInp("cb", f.cb)}<span>분 전에 출석 불러요</span></div>
-      <span class="note">투표 날짜를 비워 두면 올리자마자 받아요. 마감 시각과 출석 시간은 기본 운영 규칙에서 가져왔어요. 이 일정만 바꿀 수 있어요.</span>
+      <span class="note">마감 시각과 출석 시간은 기본 운영 규칙에서 가져왔어요. 이 일정만 바꿀 수 있어요.</span>
     </div>
   </div><div class="cta"><button class="btn o block" data-act="aSaveEvent" data-eid="${esc(id || "")}">${id ? "고친 내용 저장" : "올리기"}</button></div>`;
 }
@@ -908,10 +936,15 @@ export const AACT = {
     { const dl = deadlineOf(f); if (dl.bad) { toast(dl.bad); return; } }
     const probe = { date: f.date, time: f.time, voteClose: "days", voteDays, voteTime };
     if (closeAt(probe) <= Date.now() && !(eid && closeAt(old) <= Date.now())) { toast("투표 마감 시각이 이미 지났어요. 날짜나 마감 시각을 바꿔 주세요"); return; }
-    const openAt = f.openDate && f.openDate > todayStr() && f.openDate <= f.date ? new Date(f.openDate + "T00:00:00+09:00").toISOString() : (eid && old.openAt && f.openDate === kstDate(old.openAt) ? old.openAt : "");
+    const op = openOf(f); if (op.bad) { toast("투표 여는 때를 다시 확인해 주세요"); return; }
+    // 랜덤은 저장할 때 그 시간 사이 아무 때나 하나를 정한다 (이미 정한 일정을 고칠 때 시간 사이가 그대로면 다시 뽑지 않는다). 지난 때면 바로 연다
+    const sameWin = op.om === "rand" && old.openWin && old.openWin.d === op.d && Number(old.openWin.h1) === op.h1 && Number(old.openWin.h2) === op.h2 && old.openAt;
+    const pick = op.om === "rand" ? (sameWin ? Date.parse(old.openAt) : (() => { const a = Math.max(op.start, Date.now() + 60e3); return a >= op.end ? 0 : a + Math.floor(Math.random() * ((op.end - a) / 60e3)) * 60e3; })()) : op.start;
+    const openAt = pick && pick > Date.now() ? new Date(pick).toISOString() : (op.om !== "now" && eid && old.openAt && Date.parse(old.openAt) <= Date.now() ? old.openAt : "");
+    const openWin = op.om === "rand" && openAt ? { d: op.d, h1: op.h1, h2: op.h2 } : undefined;
     t.disabled = true; const id = eid || uid36("e"); const type = old.type === "scrim" ? "scrim" : f.type;
-    const data = { ...old, id, type, date: f.date, time: f.time, end: f.end || "", place: String(f.place || "").trim().slice(0, 40), opponent: type === "match" && !f.oppTbd ? String(f.opponent || "").trim().slice(0, 30) : "", oppKit: type === "match" && !f.oppTbd && isKit(f.oppKit) ? f.oppKit : "", kit: type === "match" && !f.oppTbd && (f.kit === "home" || f.kit === "away") ? f.kit : "", cap: type === "scrim" ? 0 : clamp(f.cap, 0, 60, pol("cap")), voteClose: "days", voteDays, voteTime, checkBefore: clamp(f.cb, 0, 60, pol("checkBefore")), openAt, createdAt: old.createdAt || new Date().toISOString(), updatedAt: new Date().toISOString() };
-    try { await setDoc("events", id, data); toast(eid ? "저장했어요" : openAt ? "일정을 올렸어요. 고른 날부터 투표를 받아요" : "일정을 올렸어요. 팀원이 바로 투표할 수 있어요"); location.hash = eid ? "#/manage/" + id : "#/event/" + id; } catch (err) { t.disabled = false; fail(err); }
+    const data = { ...old, id, type, date: f.date, time: f.time, end: f.end || "", place: String(f.place || "").trim().slice(0, 40), opponent: type === "match" && !f.oppTbd ? String(f.opponent || "").trim().slice(0, 30) : "", oppKit: type === "match" && !f.oppTbd && isKit(f.oppKit) ? f.oppKit : "", kit: type === "match" && !f.oppTbd && (f.kit === "home" || f.kit === "away") ? f.kit : "", cap: type === "scrim" ? 0 : clamp(f.cap, 0, 60, pol("cap")), voteClose: "days", voteDays, voteTime, checkBefore: clamp(f.cb, 0, 60, pol("checkBefore")), openAt, openWin, createdAt: old.createdAt || new Date().toISOString(), updatedAt: new Date().toISOString() };
+    try { await setDoc("events", id, data); toast(eid ? "저장했어요" : openAt ? "일정을 올렸어요. 정한 때 투표가 열려요" : "일정을 올렸어요. 팀원이 바로 투표할 수 있어요"); location.hash = eid ? "#/manage/" + id : "#/event/" + id; } catch (err) { t.disabled = false; fail(err); }
   },
   aDelEvent: t => { const e = S.events[t.dataset.eid]; if (!e) return; const voters = people().filter(x => ((((S.rsvp[x.uid] || {}).ev || {})[e.id]) || {}).s).map(x => x.uid);
     dlg(`<h3 style="text-align:center">${md(e.date)} ${kindOf(e)}를 지울까요?</h3><span style="font-size:14px;line-height:1.6;text-align:center">${voters.length ? `투표한 ${voters.length}명에게 일정이 없어졌다고 알림이 가요.<br>` : ""}지우면 투표와 라인업도 함께 사라지고 되돌릴 수 없어요.</span><div class="grid2"><button class="btn" data-act="closeSheet" style="background:${C.sec2}">남기기</button><button class="btn c" id="dOk">지우기</button></div>`);

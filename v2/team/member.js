@@ -182,6 +182,8 @@ function barcode(seed, w = 14, h = 60) {
 // 표 번호: 그 해 일정 가운데 몇 번째인지
 function tkNo(e) { const y = e.date.slice(0, 4); const n = Object.values(S.events).filter(x => x && x.date && x.date.startsWith(y)).sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || ""))).findIndex(x => x.id === e.id) + 1; return String(Math.max(n, 1)).padStart(4, "0"); }
 function goingRank(e, a) { const g = a.yes.concat(a.late).filter(x => !x.guest).sort((p, q) => (p.at || "~") < (q.at || "~") ? -1 : 1); const i = g.findIndex(x => x.uid === S.uid); return i >= 0 ? i + 1 : 0; }
+// 투표가 열리기 전 안내: 랜덤은 정확한 시각 대신 그날 시간 사이만 보여 준다 (운영진도 몰라요)
+export const openText = e => e.openWin && e.openWin.d ? `투표는 ${md(e.openWin.d)} ${e.openWin.h1}시 ~ ${e.openWin.h2}시 사이 아무 때나 열려요` : `투표는 ${whenText(Date.parse(e.openAt))}부터 열려요`;
 export function waitNo(e, u) { const a = att(e); const i = a.wait.findIndex(x => x.uid === u); return i >= 0 ? i + 1 : 0; }
 const dotC = c => `<span class="kdot" style="background:${c}"></span>`;
 export function ticket(e, opts = {}) {
@@ -230,7 +232,7 @@ export function bigTicket(e, a) {
   const full = a.cap && a.in >= a.cap; const left = a.cap ? a.cap - a.in : 0;
   const fa = fineAt(e); const ca = closeAt(e);
   const lines = [];
-  if (vs === "soon") lines.push(`<span style="font-size:12px">투표는 ${whenText(Date.parse(e.openAt))}부터 열려요</span>`);
+  if (vs === "soon") lines.push(`<span style="font-size:12px">${esc(openText(e))}</span>`);
   if (vs === "open" && !isPC()) {
     lines.push(`<span style="font-size:12px">투표 마감 ${whenText(ca)}</span>`);
     if (fa < ca) lines.push(`<span style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700"><span class="tag ink">벌금</span>${whenText(fa)}부터 불참으로 바꾸면 벌금</span>`);
@@ -471,7 +473,7 @@ function mMomPick(e) {
   const u = S.uid; const came = people().filter(x => attended(e, x.uid) && x.uid !== u);
   return `${hd("MOM 투표", "#/game/" + e.id, { sub: `${md(e.date)} ${vsText(e)}, ${whenText(momDeadline(e).getTime())}까지`, backAct: "mMomClose" })}<div class="body" style="gap:16px">
     <span style="font-size:14px;line-height:1.6">이날 온 사람 중에서 한 명을 골라요. 익명이고, 한 번 내면 바꿀 수 없어요.<br>결과는 마감 뒤 이 경기 티켓에 찍혀요.</span>
-    <div class="grid2" style="gap:12px;padding:4px 4px">${came.map(x => { const on = MU.mom === x.uid; const g = (e.goals || []).filter(z => z.uid === x.uid).length; return `<button type="button" class="box${on ? " pink" : ""}" data-act="mMomPick" data-u="${esc(x.uid)}" aria-pressed="${on}" style="align-items:flex-start;gap:4px;padding:12px 16px;${on ? `transform:rotate(-3deg);box-shadow:4px 4px 0 ${C.ink}` : ""}"><span class="cn"><b class="bc" style="font-size:18px">${esc(x.p.num || "")}</b><b style="font-size:16px">${esc(x.name)}</b></span><span style="font-size:12px">${esc([x.p.pos1, g ? g + "골" : ""].filter(Boolean).join(", "))}</span></button>`; }).join("") || `<span class="note">고를 사람이 없어요</span>`}</div>
+    <div class="grid2" style="gap:12px;padding:4px 4px">${came.map(x => { const on = MU.mom === x.uid; const g = (e.goals || []).filter(z => z.uid === x.uid).length; return `<button type="button" class="box" data-act="mMomPick" data-u="${esc(x.uid)}" aria-pressed="${on}" style="align-items:flex-start;gap:4px;padding:12px 16px;transition:transform .36s cubic-bezier(.3,1.6,.5,1),box-shadow .36s cubic-bezier(.3,1.6,.5,1),background .15s;${on ? `background:${C.ink};color:${C.bg};transform:translate(-3px,-3px);box-shadow:3px 3px 0 #14BBC2` : "transform:none;box-shadow:0 0 0 #14BBC2"}"><span class="cn"><b class="bc" style="font-size:18px">${esc(x.p.num || "")}</b><b style="font-size:16px">${esc(x.name)}</b></span><span style="font-size:12px">${esc([x.p.pos1, g ? g + "골" : ""].filter(Boolean).join(", "))}</span></button>`; }).join("") || `<span class="note">고를 사람이 없어요</span>`}</div>
   </div><div class="cta"><button class="btn ink block" data-act="mMomSend" data-eid="${esc(e.id)}" ${MU.mom ? "" : "disabled"}>${MU.mom ? esc(nameOf(MU.mom)) + "에게 투표하기" : "한 명을 골라 주세요"}</button></div>`;
 }
 
