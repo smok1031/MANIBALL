@@ -6,7 +6,7 @@ import { memberRoute, memberForm, MACT } from "./member.js";
 import { planLineup, canPlay, prefers, FIELD, isKeeper, fitOf } from "./lineup-core.js";
 import { adminRoute, adminForm, AACT, eventFormInit, remindLeft, remindSheet, playerSheet, rosterSheet } from "./admin.js";
 import { hd as uiHd, navBar, C, IC, teamLogo, setSec } from "./ui.js";
-import { pushInit, pushToggle, pushDetach, pushGateOn, vPushGate, pushGateCheck, pushGateOut, pushGateCopy, pushGateInstall } from "./push.js";
+import { pushGateGo, pushInit, pushToggle, pushDetach, pushGateOn, vPushGate, pushGateCheck, pushGateOut, pushGateCopy, pushGateInstall } from "./push.js";
 import { chatLoad, chatOnChange, CHACT, evEnd } from "./chat.js";
 import { isPC, onPCChange, pcShell, pcSplit, pcMarkSel } from "./pc.js";
 import { XACT } from "./xteam.js";
@@ -1158,6 +1158,7 @@ function askRank(e) { // 대기였을 때의 순서 (자리를 물어본 사람 
   const i = ws.findIndex(x => x.uid === S.uid); return i < 0 ? 1 : i + 1;
 }
 function askCheck() {
+  if (pushGateOn()) return; // 알림 관문이 떠 있는 동안은 묻지 않는다 (관문을 지나면 뜬다)
   const a = myAsk(); if (!a) return;
   if (ss.get("mb-ask-later") === a.key || ASK.shown === a.key) return;
   const L = $("#layer"); if (!L || L.innerHTML.trim()) return;
@@ -1485,7 +1486,7 @@ const ACT = {
     }, true);
   },
   pushToggle: () => pushToggle(),
-  pushGateGo: () => pushToggle(), pushGateCheck: () => pushGateCheck(), pushGateOut: () => pushGateOut(), pushGateCopy: () => pushGateCopy(), pushGateInstall: () => pushGateInstall(), pushGateReload: () => location.reload(),
+  pushGateGo: () => pushGateGo(), pushGateCheck: () => pushGateCheck(), pushGateOut: () => pushGateOut(), pushGateCopy: () => pushGateCopy(), pushGateInstall: () => pushGateInstall(), pushGateReload: () => location.reload(),
   logout: () => confirmBox("로그아웃", "이 기기에서 로그아웃할까요?", "로그아웃", async () => { await pushDetach(); try { await sb.auth.signOut(); } catch (e) { /* 그래도 처음으로 */ } ls.set("mb-team", null); picked.clear(); location.replace(APP); }),
 };
 Object.assign(ACT, ACT2, ACT3, ACT4, ACT5, AACT, MACT, CHACT, XACT);

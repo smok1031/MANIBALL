@@ -10,6 +10,14 @@ const ua = navigator.userAgent || "";
 const isKakao = /KAKAOTALK/i.test(ua); // 카카오톡 안 브라우저: 웹 푸시가 안 된다
 const isIOS = /iP(hone|ad|od)/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const standalone = () => (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
+// 앱 설치 창 (크롬, 엣지): 브라우저가 띄우려는 설치 안내를 잡아 두었다가 관문의 "앱 설치하고 알림 켜기"에서 띄운다
+let installEvt = null;
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; });
+window.addEventListener("appinstalled", () => { installEvt = null; });
+export async function pushGateGo() {
+  if (installEvt && !standalone()) { const ev = installEvt; installEvt = null; try { ev.prompt(); await ev.userChoice; } catch (err) { /* 설치를 못 띄워도 알림은 켠다 */ } }
+  return pushToggle();
+}
 const supported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 const label = () => (isIOS ? "iPhone" : /Android/.test(ua) ? "Android" : "PC") + (standalone() ? " app" : "");
 const b64u = s => { const t = s.replace(/-/g, "+").replace(/_/g, "/"); return Uint8Array.from(atob(t + "=".repeat((4 - t.length % 4) % 4)), c => c.charCodeAt(0)); };
@@ -128,30 +136,30 @@ export function vPushGate() {
   const pc = isPC(); const st = S.push || "off"; const team = S.team ? S.team.name : "";
   const android = /Android/.test(ua); const app = standalone();
   const denied = st === "denied", install = st === "install", un = st === "unsupported";
-  let title = "알림을 켜고 들어가요", lead = "투표 마감, 라인업, 대기 자리를 놓치지 않게 알려 드려요. 소리 없이 조용히 와요.";
-  let howT = "", how = [], btn = "알림 켜기", icon = BELL, act = "pushGateGo", note = pc ? "휴대폰이나 다른 PC에서 이미 알림을 켰다면 이 화면은 나오지 않아요" : "알림은 소리와 진동 없이 화면에만 조용히 와요";
+  let title = pc ? "매니볼 앱을 설치하고 들어가요" : "매니볼 앱을 설치하고\n들어가요", lead = (pc ? "PC에" : "홈 화면에") + " 매니볼 앱을 설치하면 투표 마감, 라인업, 대기 자리를 알림으로 바로 받아요. 소리 없이 조용히 와요.";
+  let howT = "", how = [], btn = app ? "알림 켜기" : "앱 설치하고 알림 켜기", icon = BELL, act = "pushGateGo", note = pc ? "휴대폰이나 다른 PC에서 이미 알림을 켰다면 이 화면은 나오지 않아요" : "설치는 무료이고, 휴대폰 저장 공간을 거의 쓰지 않아요";
   if (un && isKakao) {
     title = "카카오톡에서는\n알림이 안 와요"; icon = "M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5";
-    if (isIOS) { lead = "카카오톡으로 연 화면에서는 알림이 오지 않아요. Safari로 열어서 홈 화면에 추가해 주세요."; howT = "아이폰은 Safari에서 홈 화면에 추가해야 알림이 와요"; how = ["아래 버튼으로 Safari에서 열어요", 'Safari 공유 버튼에서 "홈 화면에 추가"를 골라요', "홈 화면의 매니볼로 열고 알림을 켜요"]; btn = "Safari로 열기"; }
-    else if (pc) { lead = "카카오톡으로 연 화면에서는 알림이 오지 않아요. 크롬이나 엣지로 열면 바로 켤 수 있어요."; howT = "크롬에서는 바로 켤 수 있어요"; how = ["아래 버튼으로 크롬에서 열어요", "크롬에서 알림 켜기를 눌러요"]; btn = "크롬으로 열기"; }
-    else { lead = "카카오톡으로 연 화면에서는 알림이 오지 않아요. 크롬으로 열어서 매니볼을 설치하고, 그 아이콘으로 열어서 알림을 켜 주세요."; howT = "크롬에서 매니볼을 설치해요"; how = ["아래 버튼으로 크롬에서 열어요", '크롬 오른쪽 위 점 세 개(⋮)에서 "설치 및 바로가기 만들기"를 눌러 설치해요', "홈 화면에 생긴 매니볼로 열고 알림을 켜요"]; btn = "크롬으로 열기"; }
+    if (isIOS) { title = "Safari에서 매니볼 앱을\n추가해요"; lead = "카카오톡으로 연 화면에서는 앱을 추가할 수 없어요. Safari로 열어서 홈 화면에 매니볼 앱을 추가해 주세요."; howT = "Safari에서 앱으로 추가하는 법"; how = ["아래 버튼으로 Safari에서 열어요", 'Safari 공유 버튼에서 "홈 화면에 추가"를 골라요', "홈 화면의 매니볼로 열고 알림을 켜요"]; btn = "Safari로 열기"; }
+    else if (pc) { title = "크롬에서 매니볼 앱을\n설치해요"; lead = "카카오톡으로 연 화면에서는 앱을 설치할 수 없어요. 크롬이나 엣지로 열면 매니볼 앱을 설치하고 알림을 켤 수 있어요."; howT = "크롬에서 앱으로 설치하는 법"; how = ["아래 버튼으로 크롬에서 열어요", "크롬에서 앱 설치하고 알림 켜기를 눌러요"]; btn = "크롬으로 열기"; }
+    else { title = "크롬에서 매니볼 앱을\n설치해요"; lead = "카카오톡으로 연 화면에서는 앱을 설치할 수 없어요. 크롬으로 열어서 매니볼 앱을 설치하고, 그 아이콘으로 열어서 알림을 켜 주세요."; howT = "크롬에서 앱으로 설치하는 법"; how = ["아래 버튼으로 크롬에서 열어요", '크롬 오른쪽 위 점 세 개(⋮)에서 "설치 및 바로가기 만들기"를 눌러 설치해요', "홈 화면에 생긴 매니볼로 열고 알림을 켜요"]; btn = "크롬으로 열기"; }
     act = "pushGateOut"; note = "카카오톡 안에서는 여기서 더 들어갈 수 없어요";
   } else if (install) {
-    title = "홈 화면에 추가하고 들어가요"; lead = "아이폰은 Safari에서는 알림이 오지 않아요. 매니볼을 홈 화면에 추가하고, 그 아이콘으로 열어서 알림을 켜 주세요.";
-    howT = "아이폰은 홈 화면에 추가해야 알림이 와요"; how = ["Safari 아래쪽 공유 버튼을 눌러요", '"홈 화면에 추가"를 골라요', "홈 화면의 매니볼로 열고 알림을 켜요"];
-    btn = "홈 화면에 추가하는 법 알겠어요"; icon = "M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"; act = "pushGateInstall"; note = "Safari에서는 여기서 더 들어갈 수 없어요";
+    title = "홈 화면에 매니볼 앱을\n추가해요"; lead = "아이폰은 홈 화면에 추가한 매니볼 앱에서만 알림이 와요. 아래 순서대로 추가한 뒤 그 아이콘으로 열어 주세요.";
+    howT = "Safari에서 앱으로 추가하는 법"; how = ["Safari 아래쪽 공유 버튼을 눌러요", '"홈 화면에 추가"를 골라요', "홈 화면의 매니볼로 열고 알림을 켜요"];
+    btn = "추가하는 법 알겠어요"; icon = "M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"; act = "pushGateInstall"; note = "Safari에서는 여기서 더 들어갈 수 없어요";
   } else if (un && isIOS) {
     // 홈 화면 앱인데 알림이 안 되는 아이폰: iOS 16.4보다 낮다
     title = "아이폰을 업데이트해야 알림이 와요"; lead = "아이폰 알림은 iOS 16.4 이상에서만 와요. 소프트웨어 업데이트를 한 뒤 다시 열어 주세요.";
     howT = "업데이트하는 법"; how = ["아이폰 설정을 열어요", "일반에서 소프트웨어 업데이트를 골라요", "업데이트한 뒤 홈 화면의 매니볼을 다시 열어요"];
     btn = "업데이트했어요, 다시 확인하기"; icon = "M3 12a9 9 0 1 0 3-6.7M3 4v5h5"; act = "pushGateReload"; note = "이 아이폰에서는 업데이트 전까지 들어갈 수 없어요";
   } else if (un) {
-    title = "이 브라우저는 알림이 안 와요"; lead = "다른 앱 안에서 연 창이나 오래된 브라우저에서는 알림을 켤 수 없어요. " + (pc ? "크롬이나 엣지로 열어 주세요." : "크롬으로 열어 주세요.");
-    howT = pc ? "크롬이나 엣지로 여는 법" : "크롬으로 여는 법"; how = ["아래 버튼으로 주소를 복사해요", (pc ? "크롬이나 엣지" : "크롬") + "를 열고 주소를 붙여 넣어요", "로그인한 뒤 알림 켜기를 눌러요"];
+    title = "이 브라우저는\n앱 설치가 안 돼요"; lead = "카카오톡이나 다른 앱 안에서 연 창, 오래된 브라우저에서는 앱을 설치할 수 없어요. " + (pc ? "크롬이나 엣지로" : "크롬으로") + " 열면 매니볼 앱을 설치하고 알림을 켤 수 있어요.";
+    howT = pc ? "크롬이나 엣지로 여는 법" : "크롬으로 여는 법"; how = ["아래 버튼으로 주소를 복사해요", (pc ? "크롬이나 엣지" : "크롬") + "를 열고 주소를 붙여 넣어요", "로그인한 뒤 앱 설치하고 알림 켜기를 눌러요"];
     btn = "주소 복사하기"; icon = "M9 9h11v11H9zM5 15H4V4h11v1"; act = "pushGateCopy"; note = "이 브라우저에서는 여기서 더 들어갈 수 없어요";
   } else if (denied) {
-    title = "알림을 막아서 들어갈 수 없어요";
-    lead = (pc ? "브라우저에서 매니볼 알림을 막아 두어서" : "휴대폰 설정에서 막혀 있어서") + " 매니볼이 다시 물어볼 수 없어요. 아래 순서대로 허용한 뒤 다시 확인을 눌러 주세요.";
+    title = "앱 알림이 막혀 있어요";
+    lead = pc ? "브라우저에서 매니볼 알림을 막아 두어서 다시 물어볼 수 없어요. 아래 순서대로 허용한 뒤 다시 확인을 눌러 주세요." : "매니볼 앱의 알림이 휴대폰 설정에서 막혀 있어서 다시 물어볼 수 없어요. 아래 순서대로 켠 뒤 다시 확인을 눌러 주세요.";
     howT = pc ? "크롬, 엣지에서 허용하는 법" : "알림 허용하는 법";
     how = pc ? ["주소창 왼쪽의 사이트 정보 아이콘을 눌러요", "알림을 허용으로 바꿔요", "이 화면에서 다시 확인을 눌러요"]
       : isIOS ? ["아이폰 설정을 열어요", "알림에서 매니볼을 골라요", "알림 허용을 켜고 돌아와 다시 확인을 눌러요"]
@@ -174,7 +182,7 @@ export function vPushGate() {
       ${!denied && !un && !install ? `<div class="pgcs">${chips}</div>` : ""}
       ${steps}
       <div class="pgb">
-        <b>알림을 켜야 팀으로 들어갈 수 있어요</b>
+        <b>${denied ? "알림을 켜야 팀으로 들어갈 수 있어요" : "앱을 설치하고 알림을 켜야 팀으로 들어갈 수 있어요"}</b>
         <button type="button" class="pgbtn" data-act="${act}"${busy ? " disabled" : ""}>${svgI(icon, 22, 2.4)}${busy ? "켜는 중이에요" : btn}</button>
         <span class="pgnote">${note}</span>
       </div>
