@@ -51,7 +51,7 @@ end $$;
 revoke all on function maniball.demo_resolve(text, uuid) from public, anon, authenticated;
 
 -- 신청 id: 체험 팀마다 정해진다. 묶음의 {{app:KEY}} 는 신청 id, {{appx:KEY}} 는 그 용병의 출석 열쇠('x' + 하이픈 없는 id)
-create or replace function maniball.demo_app_id(t uuid, k text) returns uuid language sql immutable as $$ select md5(t::text || ':' || k)::uuid $$;
+create or replace function maniball.demo_app_id(t uuid, k text) returns uuid language sql immutable set search_path = maniball, public as $$ select md5(t::text || ':' || k)::uuid $$;
 revoke all on function maniball.demo_app_id(uuid, text) from public, anon, authenticated;
 create or replace function maniball.demo_apps(p text, t uuid) returns text
 language plpgsql immutable set search_path = maniball as $$

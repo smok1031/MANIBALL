@@ -1,4 +1,4 @@
-// 디자인 시안 A(design/home/Main.dc.html)에 실제 앱 화면 사진 5장을 넣어 한 장짜리 정적 페이지로 묶는다.
+// 홍보 페이지(design/landing/landing.html)와 점검 문지기 설정을 묶어 한 장짜리 정적 페이지로 만든다.
 // 결과: public/v2/index.html (vite가 dist/v2/로 복사)
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync, rmSync } from "node:fs";
 import { execSync } from "node:child_process";

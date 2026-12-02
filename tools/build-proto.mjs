@@ -1,4 +1,5 @@
 // design/app/*.dc.html(디자인 캔버스의 모바일 화면)을 눌러 볼 수 있는 정적 페이지로 바꾼다.
+// 2026-12-03부터 빌드에서 뺐다 (사이트의 /v2/app 정리). 필요할 때만 node tools/build-proto.mjs 로 따로 만든다.
 // 결과: public/v2/app/<이름>.html, public/v2/app/index.html (화면 목록)
 import { readFileSync, writeFileSync, mkdirSync, readdirSync } from "node:fs";
 
