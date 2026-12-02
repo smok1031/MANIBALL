@@ -13,7 +13,10 @@
 export const FIELD = "필드";
 // 골키퍼 자리: 축구는 GK, 풋살은 골레이로
 export const isKeeper = s => s === "GK" || s === "골레이로";
-export const canPlay = (p, slot) => !!p && !!slot && (slot === FIELD || p.pos[0] === slot || p.pos[1] === slot);
+// 축구 센터백은 LCB, CB, RCB로 나뉜다. 예전에 CB로 고른 선수는 셋 다 갈 수 있고, LCB와 RCB 선수는 가운데 CB 자리도 갈 수 있다
+const CBS = ["LCB", "CB", "RCB"];
+export const posFits = (pp, slot) => !!pp && !!slot && (pp === slot || (pp === "CB" && CBS.includes(slot)) || (slot === "CB" && CBS.includes(pp)));
+export const canPlay = (p, slot) => !!p && !!slot && (slot === FIELD || posFits(p.pos[0], slot) || posFits(p.pos[1], slot));
 
 // 지정을 쿼터별 자리 번호로 바꾼다. 포메이션에 없는 자리, 아직 안 온 쿼터, 같은 자리 수보다 많은 지정은 빠진다
 export function pinRows(players, slots, qn, pins = []) {
@@ -25,8 +28,9 @@ export function pinRows(players, slots, qn, pins = []) {
       if (!rows[k]) return;
       if (!p || (p.from || 1) > k) { skipped.push({ ...pin, k, why: p ? "late" : "gone" }); return; }
       if (Object.values(rows[k]).includes(pin.u)) { skipped.push({ ...pin, k, why: "twice" }); return; }
-      const i = slots.findIndex((s, j) => s === pin.pos && rows[k][j] == null);
-      if (i < 0) { skipped.push({ ...pin, k, why: slots.includes(pin.pos) ? "full" : "noslot" }); return; }
+      let i = slots.findIndex((s, j) => s === pin.pos && rows[k][j] == null);
+      if (i < 0 && pin.pos === "CB") i = slots.findIndex((s, j) => CBS.includes(s) && rows[k][j] == null); // 센터백을 LCB, RCB로 나누기 전에 고정한 CB
+      if (i < 0) { skipped.push({ ...pin, k, why: slots.includes(pin.pos) || (pin.pos === "CB" && slots.some(x => CBS.includes(x))) ? "full" : "noslot" }); return; }
       rows[k][i] = pin.u;
     });
   });
@@ -61,7 +65,7 @@ function solveField(ps, slots, qn, open, busy, pre, cost, firstW, rand) {
     for (let t = 1; t <= room.length; t++) F.add(src, i, cost(p, (pre[p.uid] || 0) + t));
     room.forEach(k => {
       F.add(i, pq(i, k), 0);
-      cells.forEach(([ck, si], j) => { if (ck === k && canPlay(p, slots[si])) use.push([p.uid, k, si, F.add(pq(i, k), cell(j), -1e9 - (p.pos[0] === slots[si] ? firstW : 0) - rand() * 0.01)]); });
+      cells.forEach(([ck, si], j) => { if (ck === k && canPlay(p, slots[si])) use.push([p.uid, k, si, F.add(pq(i, k), cell(j), -1e9 - (posFits(p.pos[0], slots[si]) ? firstW : 0) - rand() * 0.01)]); });
     });
   });
   cells.forEach((_, j) => F.add(cell(j), snk, 0));
@@ -98,7 +102,7 @@ function maxFill(ps, slots, idx) {
 // 배치 평가: 채운 자리 > 휴식 차이(처음부터 온 사람끼리) > 1선호
 function scoreOf(players, slots, q) {
   const by = {}; players.forEach(p => { by[p.uid] = p; }); const c = {}; let fill = 0, first = 0;
-  Object.values(q).forEach(r => Object.entries(r).forEach(([i, u]) => { fill++; const p = by[u]; if (p && p.pos[0] === slots[i]) first++; if (!isKeeper(slots[i])) c[u] = (c[u] || 0) + 1; }));
+  Object.values(q).forEach(r => Object.entries(r).forEach(([i, u]) => { fill++; const p = by[u]; if (p && posFits(p.pos[0], slots[i])) first++; if (!isKeeper(slots[i])) c[u] = (c[u] || 0) + 1; }));
   const v = players.filter(p => (p.from || 1) === 1 && c[p.uid]).map(p => c[p.uid]);
   const gap = v.length ? Math.max(...v) - Math.min(...v) : 0;
   return fill * 1e6 - gap * 1e3 + first;
@@ -143,7 +147,7 @@ export function fitOf(players, slots, qn) {
   const r = planLineup(players, slots, qn, () => 0.5);
   const by = {}; players.forEach(p => { by[p.uid] = p; });
   let first = 0, second = 0; const total = slots.length * qn;
-  Object.values(r.q).forEach(row => Object.entries(row).forEach(([i, u]) => { const p = by[u]; if (!p) return; if (p.pos[0] === slots[i]) first++; else second++; }));
+  Object.values(r.q).forEach(row => Object.entries(row).forEach(([i, u]) => { const p = by[u]; if (!p) return; if (posFits(p.pos[0], slots[i])) first++; else second++; }));
   const pct = n => total ? Math.round(n * 100 / total) : 0;
   return { first: pct(first), second: pct(second), empty: pct(total - first - second), firstN: first, total };
 }

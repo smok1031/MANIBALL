@@ -9,7 +9,7 @@ const LV = ["", "입문", "초급", "중급", "중상급", "상급"];
 const adm = () => isAdmin() && viewMode() === "admin";
 const lvText = n => n ? `실력 ${n} ${LV[n]}` : "실력 정하지 않음";
 const ORDER = () => POS[sport()] || POS.soccer;
-const GROUPS = () => sport() === "soccer" ? [["GK", "골키퍼", ["GK"]], ["DF", "수비", ["LB", "CB", "RB"]], ["MF", "미드필더", ["CDM", "CM", "CAM"]], ["FW", "공격", ["LW", "RW", "ST"]]] : ORDER().map(p => [p, p, [p]]);
+const GROUPS = () => sport() === "soccer" ? [["GK", "골키퍼", ["GK"]], ["DF", "수비", ["LB", "LCB", "CB", "RCB", "RB"]], ["MF", "미드필더", ["CDM", "CM", "CAM"]], ["FW", "공격", ["LW", "RW", "ST"]]] : ORDER().map(p => [p, p, [p]]);
 const dayLabel = ev => `${md(ev.date)} ${wd(ev.date)}`;
 const when = ev => `${dayLabel(ev)} ${ev.time || ""}${ev.end ? " ~ " + ev.end : ""}`;
 const sinceText = iso => { const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / (30.4 * 864e5))); return m < 1 ? "매니볼 처음 쓰는 팀" : m < 12 ? `매니볼 ${m}개월째` : `매니볼 ${Math.floor(m / 12)}년째`; };

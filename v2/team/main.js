@@ -47,7 +47,7 @@ const picked = { get: () => { try { return sessionStorage.getItem(STAGE + "mb-pi
 const ls = { get: k => { try { return localStorage.getItem(STAGE + k); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(STAGE + k) : localStorage.setItem(STAGE + k, v); } catch (e) { /* 없어도 된다 */ } } };
 const WD = "일월화수목금토";
 // 풋살 포지션: 골레이로(골키퍼), 픽소(수비), 아라(측면), 피보(공격)
-const POS = { futsal: ["골레이로", "픽소", "아라", "피보"], soccer: ["GK", "LB", "CB", "RB", "CDM", "CM", "CAM", "LW", "RW", "ST"] };
+const POS = { futsal: ["골레이로", "픽소", "아라", "피보"], soccer: ["GK", "LB", "LCB", "CB", "RCB", "RB", "CDM", "CM", "CAM", "LW", "RW", "ST"] };
 // 유니폼 (2026-11-23): 팀 설정의 HOME, AWAY 색. 경기마다 상대 유니폼 색과 우리가 입을 쪽을 정하고, 골키퍼는 본인이 고른 색
 // 내전은 A팀 HOME, B팀 AWAY. 색을 정하지 않은 팀은 흰색. 유니폼 위 글자는 대비가 더 높은 쪽(먹색 또는 크림)으로
 const KITS = [["흰색", "#FFFFFF"], ["검정", "#1E1E1E"], ["남색", "#23336B"], ["파랑", "#2F6BD8"], ["하늘", "#8EC8F2"], ["빨강", "#D23A33"], ["주황", "#F08A24"], ["노랑", "#F6D02F"], ["초록", "#2E9E4F"], ["보라", "#6B4AA8"], ["분홍", "#F2A7C3"], ["회색", "#9A9A9A"]];
@@ -921,7 +921,7 @@ function vClaim() {
     <button class="btn" data-act="noClaim">명단에 내 이름이 없어요</button>
   </div>`;
 }
-const POS_ALL = ["GK", "LB", "LWB", "CB", "RB", "RWB", "CDM", "CM", "CAM", "LM", "RM", "LW", "RW", "ST", "DF", "FW", "골레이로", "픽소", "아라", "피보"];
+const POS_ALL = ["GK", "LB", "LWB", "LCB", "CB", "RCB", "RB", "RWB", "CDM", "CM", "CAM", "LM", "RM", "LW", "RW", "ST", "DF", "FW", "골레이로", "픽소", "아라", "피보"];
 function parseRoster(text) {
   const rows = []; const bad = [];
   String(text || "").split(/\r?\n/).forEach((line, i) => {
@@ -1566,23 +1566,23 @@ boot();
 const FORMS = {
   futsal: {},
   soccer: {
-    "4-4-2": ["GK", "LB", "CB", "CB", "RB", "LW", "CM", "CM", "RW", "ST", "ST"],
-    "4-3-3": ["GK", "LB", "CB", "CB", "RB", "CDM", "CM", "CM", "LW", "ST", "RW"],
-    "4-2-3-1": ["GK", "LB", "CB", "CB", "RB", "CDM", "CDM", "LW", "CAM", "RW", "ST"],
-    "4-1-4-1": ["GK", "LB", "CB", "CB", "RB", "CDM", "LW", "CM", "CM", "RW", "ST"],
-    "4-4-1-1": ["GK", "LB", "CB", "CB", "RB", "LW", "CM", "CM", "RW", "CAM", "ST"],
-    "4-1-2-1-2": ["GK", "LB", "CB", "CB", "RB", "CDM", "CM", "CM", "CAM", "ST", "ST"],
-    "3-5-2": ["GK", "CB", "CB", "CB", "LB", "CM", "CDM", "CM", "RB", "ST", "ST"],
-    "3-4-3": ["GK", "CB", "CB", "CB", "LB", "CM", "CM", "RB", "LW", "ST", "RW"],
-    "5-3-2": ["GK", "LB", "CB", "CB", "CB", "RB", "CM", "CDM", "CM", "ST", "ST"],
-    "5-4-1": ["GK", "LB", "CB", "CB", "CB", "RB", "LW", "CDM", "CDM", "RW", "ST"]
+    "4-4-2": ["GK", "LB", "LCB", "RCB", "RB", "LW", "CM", "CM", "RW", "ST", "ST"],
+    "4-3-3": ["GK", "LB", "LCB", "RCB", "RB", "CDM", "CM", "CM", "LW", "ST", "RW"],
+    "4-2-3-1": ["GK", "LB", "LCB", "RCB", "RB", "CDM", "CDM", "LW", "CAM", "RW", "ST"],
+    "4-1-4-1": ["GK", "LB", "LCB", "RCB", "RB", "CDM", "LW", "CM", "CM", "RW", "ST"],
+    "4-4-1-1": ["GK", "LB", "LCB", "RCB", "RB", "LW", "CM", "CM", "RW", "CAM", "ST"],
+    "4-1-2-1-2": ["GK", "LB", "LCB", "RCB", "RB", "CDM", "CM", "CM", "CAM", "ST", "ST"],
+    "3-5-2": ["GK", "LCB", "CB", "RCB", "LB", "CM", "CDM", "CM", "RB", "ST", "ST"],
+    "3-4-3": ["GK", "LCB", "CB", "RCB", "LB", "CM", "CM", "RB", "LW", "ST", "RW"],
+    "5-3-2": ["GK", "LB", "LCB", "CB", "RCB", "RB", "CM", "CDM", "CM", "ST", "ST"],
+    "5-4-1": ["GK", "LB", "LCB", "CB", "RCB", "RB", "LW", "CDM", "CDM", "RW", "ST"]
   }
 };
 // 고를 수 있는 축구 포메이션 6개 (아마추어, 동호인 리그에서 많이 쓰는 것). 예전에 저장한 다른 포메이션 라인업도 그대로 보이도록 FORMS에는 10개를 남겨 둔다
 const PICK = ["4-4-2", "4-2-3-1", "4-3-3", "4-4-1-1", "4-1-2-1-2", "3-5-2"];
 const FORM_DESC = { "4-4-2": "수비 4, 미드 4, 공격 2", "4-3-3": "수비형 미드 1, 윙어 2", "4-2-3-1": "수비형 미드 2, 공격형 미드 1", "4-1-4-1": "수비형 미드 1, 미드 4, 공격 1", "4-4-1-1": "미드 4, 공격형 미드 1, 공격 1", "4-1-2-1-2": "4-4-2 다이아몬드", "3-5-2": "센터백 3, 측면 2, 공격 2", "3-4-3": "센터백 3, 윙백 2, 공격 3", "5-3-2": "수비 5, 미드 3, 공격 2", "5-4-1": "수비 5, 미드 4, 공격 1" };
 const FUTSAL_N = [3, 4, 5, 6, 7, 8, 9, 10, 11];
-const LINE = p => isKeeper(p) ? 0 : ["DF", "LB", "CB", "RB"].includes(p) ? 1 : ["LWB", "RWB", "CDM", "MF", "CM", "LM", "RM"].includes(p) ? 2 : p === "CAM" ? 3 : 4;
+const LINE = p => isKeeper(p) ? 0 : ["DF", "LB", "LCB", "CB", "RCB", "RB"].includes(p) ? 1 : ["LWB", "RWB", "CDM", "MF", "CM", "LM", "RM"].includes(p) ? 2 : p === "CAM" ? 3 : 4;
 // 경기장 줄: 축구는 포메이션 숫자대로(4-2-3-1이면 4, 2, 3, 1), 풋살은 필드 선수를 3명씩. 옛 라인업은 자리 이름으로 나눈다
 function rowsOf(formation, fkey) {
   const idx = formation.map((pos, i) => ({ pos, i })); const gk = idx.filter(x => isKeeper(x.pos)); const field = idx.filter(x => !isKeeper(x.pos));
