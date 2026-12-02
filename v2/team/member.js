@@ -93,7 +93,6 @@ function seasonPass(p) {
   return `<div class="pass">
     <div class="spread" style="padding:16px 16px 0"><b style="font-size:14px">${todayStr().slice(0, 4)} 시즌 패스</b><span style="font-size:12px">${sport() === "soccer" ? "축구" : "풋살"}</span></div>
     <div style="position:relative;height:204px;display:flex;align-items:center;justify-content:center">
-      <span aria-hidden="true" style="position:absolute;left:18px;top:14px;z-index:1;width:62px;height:62px;border-radius:50%;border:2.5px solid ${C.ink};background:${C.bg};transform:rotate(-14deg);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;font-weight:700"><span style="font-size:12px">내</span><span style="font-size:20px">패스</span></span>
       <span aria-hidden="true" class="bc" style="position:absolute;right:12px;bottom:-22px;font-size:200px;line-height:1;color:rgba(18,17,16,.08)">${esc(num)}</span>
       <span style="position:relative;width:176px;height:176px;display:block"><svg width="176" height="176" viewBox="0 0 100 100" aria-hidden="true" style="display:block"><path d="M31 9 L43 5 Q50 13 57 5 L69 9 L93 27 L82 43 L72 37 L72 95 L28 95 L28 37 L18 43 L7 27 Z" fill="${C.ink}" stroke="${C.ink}" stroke-width="2.5" stroke-linejoin="round"></path><path d="M43 5 Q50 13 57 5" fill="none" stroke="${C.bg}" stroke-width="2.5"></path></svg><span aria-hidden="true" class="bc" style="position:absolute;left:0;right:0;top:44px;text-align:center;font-size:68px;line-height:1;color:${C.bg}">${esc(num)}</span></span>
     </div>
