@@ -56,7 +56,7 @@ console.log("public/v2/index.html", html.length, "bytes");
 
 // 점검 안내 화면과 문지기 (원본은 maint/). 캐시에 옛 파일이 남지 않게 주소에 버전을 붙인다
 writeFileSync(new URL("../public/v2/maint-config.js", import.meta.url), `window.MB_CFG = ${JSON.stringify(MB_CFG)};\n`);
-// 체험 링크(?demo)용 조각은 테스트 서버에만 둔다. 운영 빌드에서는 남은 파일까지 지운다 (2026-11-26)
+// 체험판 조각(시작 버튼을 로그인 없이 체험하기로)은 테스트 서버에만 둔다. 운영 빌드에서는 남은 파일까지 지운다 (2026-11-26, 2026-12-02 테스트 서버 = 체험판)
 if (process.env.VITE_STAGE === "test") writeFileSync(new URL("../public/v2/landing-demo.js", import.meta.url), readFileSync(new URL("../maint/landing-demo.js", import.meta.url), "utf8"));
 else rmSync(new URL("../public/v2/landing-demo.js", import.meta.url), { force: true });
 for (const f of ["maint.html", "maint.js", "maint-gate.js"]) writeFileSync(new URL(`../public/v2/${f}`, import.meta.url), readFileSync(new URL(`../maint/${f}`, import.meta.url), "utf8").replaceAll("__VER__", VER));

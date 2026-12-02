@@ -42,6 +42,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 // 테스트 사이트는 같은 주소(github.io)를 쓰므로 저장 이름 앞에 t-를 붙여 운영 사이트와 섞이지 않게 한다
 const STAGE = import.meta.env.VITE_STAGE === "test" ? "t-" : "";
+const DEMO_NOTE = "테스트 사이트는 체험판이에요. 축구팀 5개, 풋살팀 3개에 들어가 운영진과 팀원 화면을 모두 볼 수 있고, 하루 뒤 지워져요.";
 // 이 탭에서 팀에 한 번 들어갔는지 (새로고침마다 팀 고르기로 돌아가지 않게. 새로 열거나 로그인하면 다시 고른다)
 const picked = { get: () => { try { return sessionStorage.getItem(STAGE + "mb-picked") === "1"; } catch (e) { return false; } }, set: () => { try { sessionStorage.setItem(STAGE + "mb-picked", "1"); } catch (e) { /* 없어도 됨 */ } }, clear: () => { try { sessionStorage.removeItem(STAGE + "mb-picked"); } catch (e) { /* 없어도 됨 */ } } };
 const ls = { get: k => { try { return localStorage.getItem(STAGE + k); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(STAGE + k) : localStorage.setItem(STAGE + k, v); } catch (e) { /* 없어도 된다 */ } } };
@@ -398,9 +399,9 @@ function vLoginPC(err, tag, li) {
       <span aria-hidden="true" style="position:absolute;right:24px;top:-30px;width:84px;height:84px;border-radius:50%;border:2.5px solid ${C.ink};background:${C.bg};transform:rotate(12deg);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1"><b style="font-size:24px">입장</b></span>
     </div>
     <ul class="lgli">${li("참석 투표는 티켓 한 장으로", C.white)}${li("내 자리와 쉬는 쿼터를 바로 확인", C.white)}${li("내가 낼 돈과 계좌를 한 화면에서", C.white)}</ul></div>
-    <div class="lgr"><h2 class="bh">카카오로 들어와요</h2><span style="font-size:14px;line-height:1.6">휴대폰에서 쓰던 그 계정이에요. 같은 계정이면 팀과 기록이 그대로 보여요.</span>
-      ${err ? ERRBOX : ""}${KKB("카카오 로그인")}${STAGE ? `<button class="btn" data-act="demo" style="height:52px;border-radius:12px;background:${C.white};border:2px solid ${C.ink};box-shadow:4px 4px 0 ${C.ink};font-size:16px">로그인 없이 체험하기</button><span class="note" style="font-size:12px">테스트 사이트에서만 보여요. 나만의 체험 팀에서 운영진으로 모든 기능을 써 볼 수 있고, 하루 뒤 지워져요.</span>` : ""}
-      <span class="note" style="font-size:12px;line-height:1.6">카카오 창이 새로 열려요. 로그인하면 ${PRIV}에 동의하는 것으로 봐요.</span></div></div>
+    <div class="lgr"><h2 class="bh">${STAGE ? "체험판으로 들어와요" : "카카오로 들어와요"}</h2><span style="font-size:14px;line-height:1.6">${STAGE ? "로그인 없이 예시 팀에서 모든 기능을 눌러 봐요." : "휴대폰에서 쓰던 그 계정이에요. 같은 계정이면 팀과 기록이 그대로 보여요."}</span>
+      ${err ? ERRBOX : ""}${STAGE ? `<button class="btn" data-act="demo" style="height:52px;border-radius:12px;background:${C.white};border:2px solid ${C.ink};box-shadow:4px 4px 0 ${C.ink};font-size:16px">로그인 없이 체험하기</button><span class="note" style="font-size:12px">${DEMO_NOTE}</span>` : KKB("카카오 로그인")}
+      ${STAGE ? "" : `<span class="note" style="font-size:12px;line-height:1.6">카카오 창이 새로 열려요. 로그인하면 ${PRIV}에 동의하는 것으로 봐요.</span>`}</div></div>
   </div>`;
 }
 function vLogin(err) {
@@ -416,8 +417,8 @@ function vLogin(err) {
       <span aria-hidden="true" style="position:absolute;right:18px;top:-26px;width:70px;height:70px;border-radius:50%;border:2.5px solid ${C.ink};background:${C.bg};transform:rotate(12deg);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1"><b style="font-size:20px">입장</b></span>
     </div>
     <ul style="list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:12px">${li("참석 투표는 티켓 한 장으로", C.white)}${li("내 자리와 쉬는 쿼터를 바로 확인", C.white)}${li("내가 낼 돈과 계좌를 한 화면에서", C.white)}</ul>
-    <div style="margin-top:auto;display:flex;flex-direction:column;gap:12px">${err ? ERRBOX : ""}${KKB("카카오 로그인")}${STAGE ? `<button class="btn" data-act="demo" style="height:52px;border-radius:12px;background:${C.white};border:2px solid ${C.ink};box-shadow:4px 4px 0 ${C.ink};font-weight:700">로그인 없이 체험하기</button><span class="note" style="text-align:center;font-size:12px">테스트 사이트에서만 보여요. 나만의 체험 팀에서 운영진으로 모든 기능을 써 볼 수 있고, 하루 뒤 지워져요.</span>` : ""}
-      <span class="note" style="text-align:center;font-size:12px">처음 한 번만 로그인하면 다음부터 바로 들어와요. 앱 설치는 필요 없어요.<br>로그인하면 ${PRIV}에 동의하는 것으로 봐요.</span>
+    <div style="margin-top:auto;display:flex;flex-direction:column;gap:12px">${err ? ERRBOX : ""}${STAGE ? `<button class="btn" data-act="demo" style="height:52px;border-radius:12px;background:${C.white};border:2px solid ${C.ink};box-shadow:4px 4px 0 ${C.ink};font-weight:700">로그인 없이 체험하기</button><span class="note" style="text-align:center;font-size:12px">${DEMO_NOTE}</span>` : KKB("카카오 로그인")}
+      ${STAGE ? "" : `<span class="note" style="text-align:center;font-size:12px">처음 한 번만 로그인하면 다음부터 바로 들어와요. 앱 설치는 필요 없어요.<br>로그인하면 ${PRIV}에 동의하는 것으로 봐요.</span>`}
       <a href="../../" style="text-align:center;font-size:14px;padding:12px 8px;min-height:44px;box-sizing:border-box">매니볼 둘러보기</a></div>
   </div>`;
 }
@@ -1670,10 +1671,9 @@ async function kakaoFinish() {
   if (error) throw error;
 }
 async function boot() {
-  // 테스트 사이트: 체험 링크(?demo)로 오면 소개 페이지부터 보여 준다. 거기서 '로그인 없이 체험하기'를 누르면 ?demo&go로 돌아와 체험 팀으로 들어간다 (2026-11-26)
-  if (STAGE && qs.has("demo") && !qs.has("go")) { location.replace(new URL("../?demo", location.href).href); return; }
+  // 테스트 사이트는 체험판이다 (2026-12-02): 카카오 로그인 없이 바로 체험 팀(축구 5, 풋살 3)으로 들어가 전체 흐름을 본다. 따로 있던 체험 링크(?demo)는 없앴다
   // 테스트 사이트 표시 (운영 사이트에는 없다)
-  if (STAGE) document.body.insertAdjacentHTML("beforeend", `<div class="stg" aria-hidden="true">테스트 사이트</div>`);
+  if (STAGE) document.body.insertAdjacentHTML("beforeend", `<div class="stg" aria-hidden="true">체험판</div>`);
   if (qs.get("state") && (qs.get("code") || qs.get("error"))) {
     let next = ""; try { next = sessionStorage.getItem("mb-next") || ""; sessionStorage.removeItem("mb-next"); } catch (e) { /* 없음 */ }
     let ok = false; try { ok = !!next && new URL(next).origin === location.origin; } catch (e) { /* 잘못된 주소 */ }
@@ -1685,15 +1685,16 @@ async function boot() {
   const join = (qs.get("join") || "").replace(/[^A-Za-z0-9]/g, "");
   if (join) ls.set("mb-join", join);
   let { data: { session } } = await sb.auth.getSession();
-  // 테스트 사이트: '로그인 없이 체험하기'(?demo&go)를 눌렀는데 카카오 계정으로 로그인돼 있으면 이 기기에서만 로그아웃하고 체험으로 들어간다 (2026-12-02)
-  if (STAGE && qs.has("demo") && qs.has("go") && session && !session.user.is_anonymous) {
+  // 테스트 사이트(체험판): 예전에 카카오로 로그인해 둔 기기도 이 기기에서만 로그아웃하고 체험으로 들어간다. 초대 링크도 쓰지 않는다
+  if (STAGE && session && !session.user.is_anonymous) {
     S.demoSwitch = true; try { await sb.auth.signOut({ scope: "local" }); } catch (e) { console.error(e); } session = null;
   }
+  if (STAGE) ls.set("mb-join", null);
   S.session = session;
   const code = ls.get("mb-join");
   if (!session) {
-    // 테스트 사이트: ?demo 주소로 들어오면 로그인 없이 바로 체험 팀으로 (다른 팀에 보여줄 때 쓰는 링크)
-    if (STAGE && qs.has("demo") && !code) {
+    // 테스트 사이트(체험판): 로그인 없이 바로 체험 팀으로
+    if (STAGE) {
       try { const { error } = await sb.auth.signInAnonymously(); if (error) throw error; await demoEnter(true); return; }
       catch (e) { console.error(e); toast("체험을 시작하지 못했어요. 로그인 없이 체험하기를 눌러 주세요"); }
     }
