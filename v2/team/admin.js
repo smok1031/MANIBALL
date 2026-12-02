@@ -6,7 +6,7 @@ import { S, D, $, att, esc, md, wd, evName, started, evStart, isPlay, momClosed,
 import { zoneCourt, ZONES, zoneOf } from "./zone.js";
 import { C, IC, navBar, hd, hdTab, lrow, dlg, empty, sw, teamLogo, telFmt, telDigits } from "./ui.js";
 import { bigTicket, strip, whenText, kindOf, vsText, myStats, teamRecord, memberGroups, seasonEvents, cancelCard, numJersey } from "./member.js";
-import { canPlay, prefers, isKeeper } from "./lineup-core.js";
+import { canPlay, prefers, isKeeper, restRunsOf } from "./lineup-core.js";
 import { isPC } from "./pc.js";
 import { CH } from "./chat.js";
 
@@ -632,7 +632,6 @@ zoneCourt("line", {
     return [Math.max(7, Math.min(93, x)), gk ? Math.max(g + 3, Math.min(95, y)) : Math.max(6, Math.min(g - 2, y))]; },
   live: (el, k, lbl) => { const t = el.querySelector("span > span.bc"); if (t && !isKeeper(t.textContent)) t.textContent = lbl; },
   drop: (k, x, y) => { const e = S.events[UI.lineEid]; if (!e || x == null) return render(); lineMove(e, Number(k), x, y); },
-  tap: k => { if (UI.lineEid) AACT.aSpot({ dataset: { eid: UI.lineEid, i: String(k) } }); },
 });
 // 고정한 자리: 분홍 이름표 위에 핀을 꽂는다 (2026-11-20 B안). 선호 밖 자리는 진짜 회색 이름표
 // 고정한 자리: 유니폼 어깨에 압정이 박힌 모양 (바늘이 들어간 구멍과 그림자). 머리는 지금 탭 색. 선호 밖 자리는 회색 이름표 (2026-11-23)
@@ -1034,7 +1033,10 @@ export const AACT = {
   aLinePdf: t => { const e = S.events[t.dataset.eid]; if (e) lineImg(e).catch(err => fail(err)); },
   aLayReset: t => { const e = S.events[t.dataset.eid]; if (!e) return; const side = sideOf(e); const cur = curLineup(e, side); if (!cur || !cur.xy) return;
     const L = JSON.parse(JSON.stringify(cur)); const std = formOf(L.fkey || draftOf(e, side).fkey); if (std && std.length === L.formation.length) L.formation = std.slice(); delete L.xy; saveL(e, side, L); toast("기본 배치로 되돌렸어요"); },
-  aAuto: t => { const e = S.events[t.dataset.eid]; if (!e) return; const side = sideOf(e); if (!formOf(draftOf(e, side).fkey, curLineup(e, side))) { toast("몇 명이 뛸지 먼저 골라 주세요"); return; } const L = autoLineup(e, side); L.pins = JSON.parse(JSON.stringify(draftOf(e, side).pins || [])); saveL(e, side, L); toast(draftOf(e, side).pins.length ? "고정한 자리는 두고 다시 짰어요" : sport() === "futsal" ? "쉬는 쿼터를 고르게 짰어요" : "휴식을 맞추고 1선호를 최대한 맞춰 짰어요"); },
+  aAuto: t => { const e = S.events[t.dataset.eid]; if (!e) return; const side = sideOf(e); if (!formOf(draftOf(e, side).fkey, curLineup(e, side))) { toast("몇 명이 뛸지 먼저 골라 주세요"); return; } const L = autoLineup(e, side); L.pins = JSON.parse(JSON.stringify(draftOf(e, side).pins || [])); saveL(e, side, L);
+    // 늦게 오는 사람의 못 오는 쿼터는 빼고 센다. 포지션이 맞는 사람이 모자라 피할 수 없으면 몇 명인지 알린다
+    const qn = QN[sport()]; const two = lineupPlayers(e, side).filter(p => restRunsOf([p], qn, L.q) > 0).length;
+    toast((draftOf(e, side).pins.length ? "고정한 자리는 두고 다시 짰어요" : sport() === "futsal" ? "쉬는 쿼터를 고르게, 연달아 쉬지 않게 짰어요" : "휴식을 맞추고 연달아 쉬지 않게, 1선호를 최대한 맞춰 짰어요") + (two ? `. 포지션이 맞는 사람이 모자라 ${two}명은 연달아 쉬어요` : "")); },
   aSpot: t => { if (t.dataset.q) UI.q = Number(t.dataset.q); spotSheet(t.dataset.eid, Number(t.dataset.i)); },
   aPut: t => { const e = S.events[t.dataset.eid]; if (!e) return; const side = sideOf(e); closeSheet(); const L = putAt(e, side, Number(t.dataset.i), t.dataset.u); const off = L.offPin; delete L.offPin; saveL(e, side, L); if (off) toast("선호 포지션이 아니라 이 자리에 고정했어요"); },
   aEmpty: t => { const e = S.events[t.dataset.eid]; if (!e) return; const side = sideOf(e); closeSheet(); saveL(e, side, putAt(e, side, Number(t.dataset.i), "")); },

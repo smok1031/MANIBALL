@@ -1,6 +1,6 @@
 // 팀원 화면 (뉴버전 시안 4장 화면 구성). 운영진도 같은 화면을 쓰고, 운영진에게만 관리 버튼과 운영 탭이 더 보인다.
 import { lineXY, lineLabel, momDlText, recHidden, jLabel, isCanceled, isDemo, noLate, pol, rulesTextOf, fineRulesOf, $, D, POS, QN, ROLE, S, UI, att, cameTo, held, attended, closeSheet, confirmBox, esc, evName, evStart, fail, feeMode, guestReqs, guestsOf, isAdmin, isPlay, md, momClosed, momDeadline, momOpen, momWinners, myProfile, myUv, myVote, nameOf, noticesList, past, patchDoc, people, render, ruleKind, sb, sheet, sport, started, toast, todayStr, uid36, upcoming, voteState, wd, won, ym, mLabel, closeAt, remindInfo, promotedAt, spotXY, viewMode, fineAt, fineNow, fineText, lateCancel, ls, APP, maintLocked, KITS, isKit, kitHex, onKit, teamKit, kitSideOf, gkKitOf, jerseyIcon, kitPicker , myAsk, askCard, refreshTally, setDoc, hmK } from "./main.js";
-import { C, IC, navBar, hd, hdTab, hdBrand, mngBtn, lrow, dlg, empty, initial, sw, teamLogo } from "./ui.js";
+import { C, IC, navBar, hd, hdTab, hdBrand, mngBtn, lrow, dlg, empty, initial, sw, teamLogo, telFmt } from "./ui.js";
 import { afeed, adminHomeRows } from "./admin.js";
 import { isKeeper } from "./lineup-core.js";
 import { pushBusy } from "./push.js";
@@ -125,6 +125,7 @@ function mHome() {
     <section class="lst" aria-label="내 설정">
       ${lrow({ href: "#/posreq", icon: IC.target, tone: "pink", ...(adm ? { title: "내 포지션 바꾸기", sub: "운영진은 요청 없이 바로 바뀌어요" } : { title: "포지션 변경 요청", sub: "운영진이 확인하면 바뀌어요", right: pending ? "확인 중" : "" }) })}
       ${pushRow(adm)}
+      ${isDemo() || S.myTel === undefined ? "" : lrow({ act: "mContact", icon: IC.phone, tone: "green", title: "연락처", sub: S.myTel ? `${esc(telFmt(S.myTel))}, 이 팀 운영진만 봐요` : "남기지 않았어요. 남기면 운영진이 경기나 팀 일로 연락할 수 있어요" })}
       ${adm ? adminHomeRows() : ""}
       <div class="lr" style="cursor:default"><span class="ic" aria-hidden="true">${IC.user}</span><span class="tx"><b>카카오 계정</b><span>${esc(((S.session && S.session.user.user_metadata) || {}).nickname || "")}</span></span><span class="rt" style="display:inline-flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:50%;background:${isDemo() ? C.yel : C.ink}"></span>${isDemo() ? "체험 중" : "연결됨"}</span></div>
       ${lrow({ act: "mLeave", icon: IC.leave, tone: "clay", title: `${S.team.name}에서 나가기`, danger: true })}

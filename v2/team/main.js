@@ -165,7 +165,7 @@ async function loadTeam(tid) {
   if (m.error || t.error || d.error) throw m.error || t.error || d.error;
   S.members = m.data || []; S.team = t.data;
   const me = S.members.find(x => x.user_id === S.uid); S.role = me ? me.role : "";
-  S.settings = {}; S.events = {}; S.rsvp = {}; S.d = {};
+  S.settings = {}; S.events = {}; S.rsvp = {}; S.d = {}; S.myTel = undefined;
   (d.data || []).forEach(r => put(r.coll, r.id, r.data));
   if (isAdmin()) { const [inv] = await Promise.all([getInvite(tid), loadReqs()]); S.invite = inv; } else S.reqs = [];
   ls.set("mb-team", tid);
@@ -538,9 +538,16 @@ function vContact() {
     <button class="btn block" data-act="contactSkip">넣지 않고 들어가기</button>
   </div>`;
 }
+// 홈 "연락처": 번호를 넣거나 바꾸거나 지운다 (지우면 동의를 거둔 것, 운영진도 더는 못 봐요)
+function contactSheet() {
+  const f = S.form; const has = !!S.myTel;
+  sheet(`<div class="ctsheet" style="display:flex;flex-direction:column;gap:16px"><h3 style="margin:0">연락처</h3><span style="font-size:14px;line-height:1.6">${esc((S.team || {}).name || "팀")} 운영진만 볼 수 있어요. 지우면 동의를 거둔 것으로 보고 바로 지워요.</span>${telField(f)}${consentBox(f, (S.team || {}).name)}
+    <button class="btn o block" data-act="contactEdit">저장</button>${has ? `<button class="btn block" data-act="contactDel">번호 지우기 (동의 거두기)</button>` : ""}<button class="btn block" data-act="closeSheet">닫기</button></div>`);
+}
 async function checkContact(tid) {
   if (isDemo() || S.tid !== tid || S.flow) return;
   const { data, error } = await sb.rpc("my_contact", { p_team: tid });
+  if (!error && S.tid === tid) { const was = S.myTel; S.myTel = data ? telDigits(data.tel) : null; if (was !== S.myTel && S.ready && !S.flow) render(); }
   if (error || data || S.tid !== tid || S.flow || !S.ready) return; // 서버에 아직 없거나, 이미 물어봤으면 그냥 둔다
   if (ASK.shown && document.querySelector("#layer .askp")) { closeSheet(); ASK.shown = ""; } // 자리 물어봄 창은 연락처를 묻고 나서 다시 뜬다
   S.form = { tel: "", agA: false, agB: false }; S.flow = "contact"; render();
@@ -1526,17 +1533,26 @@ const ACT = {
     const go = async () => { const { error } = await sb.rpc("cancel_join", { p_team: r.team_id }); if (error) return fail(error); await loadMyReqs(); if ((S.myReqs || []).length) render(); else { clearInterval(joinPoll); S.flow = ""; if (S.teams.length) enter((S.teams.find(x => x.id === ls.get("mb-team")) || S.teams[0]).id); else startCreate(); } };
     if (r.status === "rejected") go(); else confirmBox("가입 신청 취소", `${r.team_name || "팀"} 가입 신청을 취소할까요?`, "신청 취소", go);
   },
-  ctog: t => { const k = t.dataset.k; if (!["agA", "agB", "showA", "showB"].includes(k)) return; S.form[k] = !S.form[k]; render(); },
+  ctog: t => { const k = t.dataset.k; if (!["agA", "agB", "showA", "showB"].includes(k)) return; S.form[k] = !S.form[k]; if (document.querySelector("#layer .ctsheet")) contactSheet(); else render(); },
+  mContact: () => { const has = !!S.myTel; S.form = { tel: S.myTel || "", agA: has, agB: has }; contactSheet(); },
+  contactEdit: async t => {
+    if (!telDigits(S.form.tel) || !telReady(S.form)) { S.form.tried = true; contactSheet(); toast(!telDigits(S.form.tel) || !telOk(S.form.tel) ? "휴대폰 번호를 확인해 주세요" : "번호를 남기려면 두 동의가 모두 필요해요"); return; }
+    t.disabled = true; const tel = telDigits(S.form.tel); const { error } = await sb.rpc("set_my_contact", { p_team: S.tid, p_tel: tel });
+    if (error) { t.disabled = false; return fail(error); } S.myTel = tel; closeSheet(); render(); toast("저장했어요. 이 팀 운영진만 볼 수 있어요");
+  },
+  contactDel: t => confirmBox("번호 지우기", "휴대폰 번호를 지우고 연락처 동의를 거둘까요? 운영진도 더는 볼 수 없어요.", "지우기", async () => {
+    const { error } = await sb.rpc("set_my_contact", { p_team: S.tid, p_tel: "" }); if (error) return fail(error); S.myTel = ""; closeSheet(); render(); toast("번호를 지웠어요");
+  }, true),
   contactSave: async t => {
     if (!telDigits(S.form.tel) || !telReady(S.form)) { S.form.tried = true; render(); toast(!telDigits(S.form.tel) || !telOk(S.form.tel) ? "휴대폰 번호를 확인해 주세요" : "번호를 남기려면 두 동의가 모두 필요해요"); return; }
     t.disabled = true; const { error } = await sb.rpc("set_my_contact", { p_team: S.tid, p_tel: telDigits(S.form.tel) });
     if (error) { t.disabled = false; return fail(error); }
-    S.flow = ""; S.form = {}; render(); toast("저장했어요. 이 팀 운영진만 볼 수 있어요");
+    S.myTel = telDigits(S.form.tel); S.flow = ""; S.form = {}; render(); toast("저장했어요. 이 팀 운영진만 볼 수 있어요");
   },
   contactSkip: async t => {
     t.disabled = true; const { error } = await sb.rpc("set_my_contact", { p_team: S.tid, p_tel: "" });
     if (error) { t.disabled = false; return fail(error); }
-    S.flow = ""; S.form = {}; render(); toast("연락처 없이 들어가요");
+    S.myTel = ""; S.flow = ""; S.form = {}; render(); toast("연락처 없이 들어가요. 홈의 연락처에서 언제든 넣을 수 있어요");
   },
   joinLeave: () => { clearInterval(joinPoll); S.flow = ""; enter((S.teams.find(x => x.id === ls.get("mb-team")) || S.teams[0]).id); },
   reqOk: async t => {
@@ -1763,7 +1779,7 @@ function vRest(id) {
   const posOf = (u, k) => { const q = (L && L.q && L.q[k]) || {}; const i = Object.keys(q).find(x => q[x] === u); return i != null ? L.formation[i] : ""; };
   return `${top("휴식표", "#/lineup/" + id)}<div class="body"><div class="card" style="overflow-x:auto;padding:12px"><table style="border-collapse:collapse;width:100%;font-size:12px;text-align:center"><thead><tr><th style="text-align:left;padding:8px">선수</th>${Array.from({ length: qn }, (_, i) => `<th style="padding:8px">${i + 1}Q</th>`).join("")}<th style="padding:8px">출전</th></tr></thead><tbody>
     ${ps.slice().sort((x, y) => (cnt[y.uid] || 0) - (cnt[x.uid] || 0)).map(p => `<tr style="border-top:1px solid #F3F4F6;${p.uid === S.uid ? "font-weight:900" : ""}"><td style="text-align:left;padding:8px 8px;white-space:nowrap">${esc(p.name)}</td>${Array.from({ length: qn }, (_, i) => { const ps2 = posOf(p.uid, i + 1); return `<td style="padding:4px"><span style="display:inline-block;min-width:34px;border-radius:8px;padding:4px 4px;font-size:12px;font-weight:700;${ps2 ? "background:#DCFCE7;color:#166534" : "background:#F3F4F6;color:#9CA3AF"}">${ps2 || "휴식"}</span></td>`; }).join("")}<td><b>${cnt[p.uid] || 0}</b></td></tr>`).join("")}
-  </tbody></table></div><span class="hint">쿼터마다 ${L ? L.formation.length : 0}명이 뛰어요. ${sport() === "futsal" ? "골레이로" : "GK"}는 계속 뛰고, 나머지는 고르게 쉬어요.</span></div>`;
+  </tbody></table></div><span class="hint">쿼터마다 ${L ? L.formation.length : 0}명이 뛰어요. ${sport() === "futsal" ? "골레이로" : "GK"}는 계속 뛰고, 나머지는 고르게 쉬되 연달아 쉬지 않게 짜요.</span></div>`;
 }
 
 // member.js와 admin.js가 같이 쓰는 것

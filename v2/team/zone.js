@@ -31,24 +31,35 @@ document.addEventListener("pointermove", ev => {
   D.x = x; D.y = y; D.el.style.left = x + "%"; D.el.style.top = y + "%";
   const lbl = h.zoneAt(x, y); hover(lbl); if (h.live) h.live(D.el, D.key, lbl, x, y);
 }, { passive: true });
+let lastDrag = 0;
 function end(ev, cancel) {
   if (!D || (ev && ev.pointerId !== D.id)) return;
   const d = D; D = null; S.freezeUntil = 0;
   d.el.classList.remove("zdragging"); d.court.classList.remove("zon");
   const h = REG[d.name];
-  if (cancel) { h.drop ? h.drop(d.key, null, null) : null; return; }
-  if (d.moved) h.drop(d.key, d.x, d.y); else if (h.tap) h.tap(d.key);
+  if (!d.moved) return; // 그냥 누른 것: 뒤따르는 click이 원래 동작을 한다
+  lastDrag = Date.now();
+  if (cancel) return h.drop(d.key, null, null);
+  h.drop(d.key, d.x, d.y);
 }
 document.addEventListener("pointerup", ev => end(ev, false));
 document.addEventListener("pointercancel", ev => end(ev, true));
-// 끌다가 생기는 눌림(click)은 버린다
-document.addEventListener("click", ev => { if (ev.target.closest && ev.target.closest("[data-zdrag]")) { ev.stopPropagation(); ev.preventDefault(); } }, true);
-// 키보드: 유니폼에 맞춘 뒤 Enter나 스페이스는 누른 것과 같다
+// 손가락을 놓친 경우(창 밖, 화면 전환): 끄는 것을 취소하고 다시 그린다 (멈춰 있지 않게)
+document.addEventListener("lostpointercapture", ev => { if (D && ev.pointerId === D.id) setTimeout(() => end(ev, true), 0); }, true);
+window.addEventListener("blur", () => { if (D) end(null, true); });
+// 끌고 난 뒤 따라오는 click은 버린다. 그냥 누른 것은: data-act가 있으면 원래 동작, 없으면 tap
+document.addEventListener("click", ev => {
+  const el = ev.target.closest && ev.target.closest("[data-zdrag]"); if (!el) return;
+  if (Date.now() - lastDrag < 500) { ev.stopPropagation(); ev.preventDefault(); return; }
+  if (el.dataset.act) return;
+  const court = el.closest("[data-zcourt]"); const h = court && REG[court.dataset.zcourt];
+  if (h && h.tap) { ev.stopPropagation(); ev.preventDefault(); h.tap(el.dataset.zdrag); }
+}, true);
+// 키보드: 버튼이 아닌 유니폼(span)은 Enter나 스페이스로 누른다
 document.addEventListener("keydown", ev => {
   if (ev.key !== "Enter" && ev.key !== " ") return;
-  const el = ev.target.closest && ev.target.closest("[data-zdrag]"); if (!el) return;
-  const court = el.closest("[data-zcourt]"); const h = court && REG[court.dataset.zcourt]; if (!h || !h.tap) return;
-  ev.preventDefault(); h.tap(el.dataset.zdrag);
+  const el = ev.target.closest && ev.target.closest("[data-zdrag]"); if (!el || el.tagName === "BUTTON") return;
+  ev.preventDefault(); el.click();
 });
 // 유니폼 (시안 모양). fill: 검정 또는 흰색, label: 안에 쓸 포지션
 export const JERSEY = (fill, label, ink, light) => {
