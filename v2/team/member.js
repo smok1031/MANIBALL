@@ -1,5 +1,5 @@
 // 팀원 화면 (뉴버전 시안 4장 화면 구성). 운영진도 같은 화면을 쓰고, 운영진에게만 관리 버튼과 운영 탭이 더 보인다.
-import { momDlText, recHidden, jLabel, isCanceled, isDemo, noLate, pol, rulesTextOf, fineRulesOf, $, D, POS, QN, ROLE, S, UI, att, cameTo, held, attended, closeSheet, confirmBox, esc, evName, evStart, fail, feeMode, guestReqs, guestsOf, isAdmin, isPlay, md, momClosed, momDeadline, momOpen, momWinners, myProfile, myUv, myVote, nameOf, noticesList, past, patchDoc, people, render, ruleKind, sb, sheet, sport, started, toast, todayStr, uid36, upcoming, voteState, wd, won, ym, mLabel, closeAt, remindInfo, promotedAt, spotXY, viewMode, fineAt, fineNow, fineText, lateCancel, ls, APP, maintLocked, KITS, isKit, kitHex, onKit, teamKit, kitSideOf, gkKitOf, jerseyIcon, kitPicker , myAsk, askCard, refreshTally, setDoc, hmK } from "./main.js";
+import { lineXY, lineLabel, momDlText, recHidden, jLabel, isCanceled, isDemo, noLate, pol, rulesTextOf, fineRulesOf, $, D, POS, QN, ROLE, S, UI, att, cameTo, held, attended, closeSheet, confirmBox, esc, evName, evStart, fail, feeMode, guestReqs, guestsOf, isAdmin, isPlay, md, momClosed, momDeadline, momOpen, momWinners, myProfile, myUv, myVote, nameOf, noticesList, past, patchDoc, people, render, ruleKind, sb, sheet, sport, started, toast, todayStr, uid36, upcoming, voteState, wd, won, ym, mLabel, closeAt, remindInfo, promotedAt, spotXY, viewMode, fineAt, fineNow, fineText, lateCancel, ls, APP, maintLocked, KITS, isKit, kitHex, onKit, teamKit, kitSideOf, gkKitOf, jerseyIcon, kitPicker , myAsk, askCard, refreshTally, setDoc, hmK } from "./main.js";
 import { C, IC, navBar, hd, hdTab, hdBrand, mngBtn, lrow, dlg, empty, initial, sw, teamLogo } from "./ui.js";
 import { afeed, adminHomeRows } from "./admin.js";
 import { isKeeper } from "./lineup-core.js";
@@ -300,14 +300,14 @@ function myLineup(e) {
   const ready = (e.lineupAt || e.lineupOld) && e.lineup && Object.keys(e.lineup).length;
   const side = e.type === "scrim" ? sideOf(e, S.uid) || "A" : "main";
   const L = ready ? (e.lineup[side] || Object.values(e.lineup)[0]) : null;
-  const fk = L && (L.fkey || "");
+  const fk = L && ((lineLabel(L, L.fkey) || {}).name || L.fkey || "");
   const head = `<div class="sh"><b>라인업</b>${fk ? `<span class="bc" style="font-size:16px;border:2px solid ${C.ink};border-radius:6px;padding:4px 8px">${esc(fk)}</span>` : ""}</div>`;
   if (!L) return `<section class="sec" aria-label="라인업">${head}<div style="position:relative;height:220px;border-radius:16px;border:2px dashed ${C.ink};display:flex;align-items:center;justify-content:center"><span aria-hidden="true" style="position:absolute;left:10px;right:10px;top:50%;border-top:2px dashed ${C.line}"></span><span aria-hidden="true" style="position:absolute;left:50%;top:50%;width:60px;height:60px;margin:-30px 0 0 -30px;border:2px dashed ${C.line};border-radius:50%"></span><span class="stamp" style="position:relative">라인업 준비 중</span></div><span class="note">운영진이 라인업을 다 짜서 알리면 내 출전 쿼터와 자리가 여기에 나와요.</span></section>`;
   const qn = QN[sport()]; const lq = Math.min(MU.lq || 1, qn);
   const mine = k => { const row = (L.q || {})[k] || {}; const i = Object.keys(row).find(j => row[j] === S.uid); return i == null ? null : Number(i); };
   const played = Array.from({ length: qn }, (_, i) => i + 1).filter(k => mine(k) != null);
   const rest = Array.from({ length: qn }, (_, i) => i + 1).filter(k => mine(k) == null);
-  const me = mine(lq); const xy = spotXY(L.formation, L.fkey);
+  const me = mine(lq); const xy = lineXY(L, L.formation, L.fkey);
   // 우리가 입을 유니폼: 경기는 운영진이 고른 쪽, 내전은 A팀 HOME, B팀 AWAY
   const kk = e.type === "match" ? kitSideOf(e, "main") : e.type === "scrim" ? kitSideOf(e, side) : "home"; const tk = teamKit(); const hexT = kitHex(tk[kk]);
   const kitLine = e.type === "training" ? "" : `<div class="row" style="gap:8px;border:2px solid ${C.ink};border-radius:10px;background:${C.white};padding:8px 12px">${jerseyIcon(hexT, 28)}<span style="flex:1;font-size:14px">${e.type === "scrim" ? side + "팀은 " : "오늘 우리는 "}<b>${kk.toUpperCase()} ${esc(tk[kk])}</b> 유니폼이에요</span>${e.type === "match" && isKit(e.oppKit) ? `<span class="note">상대 ${esc(e.oppKit)}</span>` : ""}</div>`;

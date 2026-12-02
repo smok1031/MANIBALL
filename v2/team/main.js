@@ -854,13 +854,40 @@ const formOf = (fkey, L) => { if (sport() !== "futsal") return FORMS.soccer[fkey
   return futsalN(fkey) ? ["골레이로", ...Array(futsalN(fkey) - 1).fill(FIELD)] : (L && L.formation) || null; };
 // 자동 배치: 지정한 선수를 먼저 넣고, 나머지는 자기 1선호, 2선호 포지션에만 들어간다 (lineup-core.js). 포메이션은 운영진이 고른 것을 쓴다
 function autoLineup(e, side) {
-  const d = draftOf(e, side); const formation = formOf(d.fkey, curLineup(e, side)); const qn = QN[sport()];
+  const d = draftOf(e, side); const cur = curLineup(e, side); const qn = QN[sport()];
+  // 끌어 옮긴 배치(L.xy)가 있고 포메이션이 그대로면 그 자리 그대로 다시 짠다
+  const keep = cur && cur.xy && cur.fkey === d.fkey && Array.isArray(cur.formation) && cur.formation.length;
+  const formation = keep ? cur.formation.slice() : formOf(d.fkey, cur);
   const r = planLineup(lineupPlayers(e, side), formation, qn, Math.random, d.pins);
-  return { fkey: d.fkey, formation, q: r.q, pins: JSON.parse(JSON.stringify(d.pins)), auto: true };
+  return { fkey: d.fkey, formation, q: r.q, pins: JSON.parse(JSON.stringify(d.pins)), auto: true, ...(keep ? { xy: JSON.parse(JSON.stringify(cur.xy)) } : {}) };
 }
 const qText = (qs, qn) => qs.length === qn ? "전 쿼터" : qs.slice().sort((a, b) => a - b).join(", ") + "쿼터";
 // 경기장 위 자리 좌표: 줄(rowsOf)마다 위에서 아래로, 줄 안에서는 왼쪽에서 오른쪽으로
+// 축구 기본 배치 (2026-12-02 구역 방식): 자리마다 그 포지션 구역 안에 들어가는 좌표 (GK 다음부터 차례대로)
+const DEF4 = [[14, 74], [38, 76], [62, 76], [86, 74]], DEF3 = [[30, 76], [50, 78], [70, 76]], DEF5 = [[10, 70], [33, 76], [50, 78], [67, 76], [90, 70]];
+const ZXY = { "4-4-2": [...DEF4, [14, 45], [38, 47], [62, 47], [86, 45], [38, 14], [62, 14]], "4-3-3": [...DEF4, [50, 57], [30, 45], [70, 45], [14, 16], [50, 13], [86, 16]],
+  "4-2-3-1": [...DEF4, [36, 57], [64, 57], [14, 32], [50, 32], [86, 32], [50, 13]], "4-1-4-1": [...DEF4, [50, 58], [14, 40], [38, 45], [62, 45], [86, 40], [50, 13]],
+  "4-4-1-1": [...DEF4, [14, 47], [38, 49], [62, 49], [86, 47], [50, 31], [50, 13]], "4-1-2-1-2": [...DEF4, [50, 58], [32, 46], [68, 46], [50, 32], [38, 14], [62, 14]],
+  "3-5-2": [...DEF3, [12, 57], [33, 45], [50, 57], [67, 45], [88, 57], [38, 14], [62, 14]], "3-4-3": [...DEF3, [12, 57], [38, 46], [62, 46], [88, 57], [14, 16], [50, 13], [86, 16]],
+  "5-3-2": [...DEF5, [30, 45], [50, 57], [70, 45], [38, 14], [62, 14]], "5-4-1": [...DEF5, [14, 42], [38, 57], [62, 57], [86, 42], [50, 13]] };
+// 라인업 자리 좌표: 기본 배치에 운영진이 끌어 옮긴 자리(L.xy)를 덮는다
+function lineXY(L, formation, fkey) { const xy = spotXY(formation, fkey); if (L && L.xy) Object.entries(L.xy).forEach(([i, p]) => { if (p && formation[i] !== undefined) xy[i] = { x: Number(p[0]) || 50, y: Number(p[1]) || 50 }; }); return xy; }
+// 끌어 옮긴 라인업의 포메이션 이름: 표준과 자리가 같으면 그 이름, 아니면 뒤에서부터 줄마다 센 수 (예: 4-1-3-2). 풋살은 몇 대 몇과 줄 수
+function lineLabel(L, fkey) {
+  if (!L || !L.xy) return null; const fl = L.formation || []; const xy = lineXY(L, fl, fkey); const field = fl.map((p, i) => ({ p, y: xy[i].y })).filter(x => !isKeeper(x.p));
+  if (sport() !== "futsal") {
+    const srt = a => a.slice().sort().join(" "); const mine = srt(field.map(x => x.p));
+    const hit = Object.keys(FORMS.soccer).find(k => srt(FORMS.soccer[k].filter(x => !isKeeper(x))) === mine);
+    if (hit) return { name: hit, custom: false };
+    const bands = [64, 52, 38, 24, -1]; const n = bands.map((b, i) => field.filter(x => x.y >= b && (i === 0 || x.y < bands[i - 1])).length).filter(v => v > 0).join("-");
+    return { name: n, custom: true };
+  }
+  const ys = field.map(x => x.y).sort((a, b) => b - a); const rows = []; ys.forEach(y => { if (rows.length && rows[rows.length - 1].y - y < 9) rows[rows.length - 1].n++; else rows.push({ y, n: 1 }); });
+  const nm = rows.map(r => r.n).join("-"); const hc = (futOf(fkey) || {}).hc || (fl.length + "대" + fl.length);
+  return { name: hc + " " + nm, custom: !(FUT_FM[hc] || []).some(x => x[0] === nm) };
+}
 function spotXY(formation, fkey) {
+  if (sport() !== "futsal" && ZXY[fkey] && FORMS.soccer[fkey] && formation.join() === FORMS.soccer[fkey].join()) { const out = { 0: { x: 50, y: 91 } }; ZXY[fkey].forEach(([x, y], j) => { out[j + 1] = { x, y }; }); return out; }
   const f = futOf(fkey); if (f && f.pts && formation.length === f.pts.length + 1 && isKeeper(formation[0])) { const out = { 0: { x: 50, y: FUT_GK_Y } }; f.pts.forEach(([x, y], j) => { out[j + 1] = { x, y }; }); return out; }
   const rows = rowsOf(formation, fkey); const out = {}; const R = rows.length;
   rows.forEach((r, ri) => {
@@ -908,7 +935,7 @@ function vLineup(id) {
   const pinned = (u, pos) => !!u && dr.pins.some(x => x.u === u && x.pos === pos && x.qs.includes(k));
   const cnt = {}; if (L) Object.values(L.q || {}).forEach(r => Object.values(r).forEach(u => { cnt[u] = (cnt[u] || 0) + 1; }));
   const played = u => Array.from({ length: qn }, (_, i) => Object.values((L && L.q && L.q[i + 1]) || {}).includes(u));
-  const xy = spotXY(fl, fkey); const sel = edit && UI.sel != null && fl[UI.sel] ? UI.sel : null;
+  const xy = lineXY(L, fl, fkey); const sel = edit && UI.sel != null && fl[UI.sel] ? UI.sel : null;
   const mineAt = n => { const r = (L && L.q && L.q[n]) || {}; const j = Object.keys(r).find(x => r[x] === S.uid); return j != null ? Number(j) : null; };
   const myI = mineAt(k); const inLine = !!pOf(S.uid);
   const mtag = i => { const p = xy[i]; const me = myI === i;
@@ -1741,4 +1768,4 @@ function vRest(id) {
 
 // member.js와 admin.js가 같이 쓰는 것
 onPCChange(() => render());
-export { momDlText, recHidden, jLabel, FUT_FM, futOf, futDef, futDesc, MBRAND, held, attended, checkTaken, KITS, isKit, kitHex, onKit, teamKit, kitClash, recKitFor, kitSideOf, gkKitOf, JPATH, jerseyIcon, kitPicker, PICK, fitOf, isCanceled, isDemo, maintLocked, scheduleRender, backHref, delDoc, FUTSAL_N, loadReqs, ls, APP, route, viewMode, fineAt, fineNow, fineText, lateCancel, spotXY, delSheet, curLineup, lineupPlayers, draftOf, formOf, autoLineup, FORMS, FORM_DESC, applyFix, qText, rowsOf, loadTeam, enter, showTeams, inviteUrl, policyFromForm as polFromForm, posFix, profileOf, refreshTally, hmK, promotedAt, ampm, closeAt, voteTimeOf, voteDaysOf, $, D, KIT, LOGO, POS, QN, ROLE, S, UI, att, cameTo, canKick, closeSheet, closeText, confirmBox, dotDate, esc, evName, evStart, eventCard, fail, feeMode, finesOf, guestReqs, guestsOf, ini, isAdmin, isPlay, jersey, joinedOf, lateRow, mLabel, md, momClosed, momDeadline, momOpen, momWinners, monthsList, myProfile, myUv, myVote, nameOf, nav, noticeCard, noticesList, paidOf, parseRoster, past, patchDoc, people, qs, refreshMembers, remindInfo, render, ruleAmt, ruleKind, sb, scrimReady, setDoc, setView, sheet, sport, started, syncMyDues, toast, todayStr, top, uid36, unclaimed, upcoming, voteRow, voteState, wd, won, ym };
+export { lineXY, lineLabel, momDlText, recHidden, jLabel, FUT_FM, futOf, futDef, futDesc, MBRAND, held, attended, checkTaken, KITS, isKit, kitHex, onKit, teamKit, kitClash, recKitFor, kitSideOf, gkKitOf, JPATH, jerseyIcon, kitPicker, PICK, fitOf, isCanceled, isDemo, maintLocked, scheduleRender, backHref, delDoc, FUTSAL_N, loadReqs, ls, APP, route, viewMode, fineAt, fineNow, fineText, lateCancel, spotXY, delSheet, curLineup, lineupPlayers, draftOf, formOf, autoLineup, FORMS, FORM_DESC, applyFix, qText, rowsOf, loadTeam, enter, showTeams, inviteUrl, policyFromForm as polFromForm, posFix, profileOf, refreshTally, hmK, promotedAt, ampm, closeAt, voteTimeOf, voteDaysOf, $, D, KIT, LOGO, POS, QN, ROLE, S, UI, att, cameTo, canKick, closeSheet, closeText, confirmBox, dotDate, esc, evName, evStart, eventCard, fail, feeMode, finesOf, guestReqs, guestsOf, ini, isAdmin, isPlay, jersey, joinedOf, lateRow, mLabel, md, momClosed, momDeadline, momOpen, momWinners, monthsList, myProfile, myUv, myVote, nameOf, nav, noticeCard, noticesList, paidOf, parseRoster, past, patchDoc, people, qs, refreshMembers, remindInfo, render, ruleAmt, ruleKind, sb, scrimReady, setDoc, setView, sheet, sport, started, syncMyDues, toast, todayStr, top, uid36, unclaimed, upcoming, voteRow, voteState, wd, won, ym };

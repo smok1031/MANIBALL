@@ -726,6 +726,12 @@ html.pc .pk-row.pk-on{background-color:var(--sec3)}
 [data-zdrag]{touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;transition:left .2s cubic-bezier(.3,1.4,.5,1),top .2s cubic-bezier(.3,1.4,.5,1)}
 [data-zdrag].zdragging{transition:none!important;cursor:grabbing;z-index:6!important;filter:drop-shadow(3px 3px 0 var(--ink))!important}
 [data-zdrag]:focus-visible{outline:3px solid var(--ink);outline-offset:2px;border-radius:8px}
+.pitch .lz{position:absolute;display:none;box-sizing:border-box;border:1.5px dashed rgba(251,247,239,.75);background:rgba(18,17,16,.06);pointer-events:none;z-index:1}
+.pitch .lz>span{position:absolute;left:6px;top:4px;font:700 13px 'Barlow Condensed','IBM Plex Sans KR',sans-serif;letter-spacing:.5px;color:rgba(251,247,239,.95)}
+.pitch.zon .lz{display:block}
+.pitch .lz.zhot{background:rgba(252,208,26,.38)!important}
+.pitch .lz.zhot>span{color:var(--ink)!important}
+.pitch .spot[data-zdrag]{z-index:2}
 /* PC 팀원 (시안): 포지션별 4열 카드 */
 .pcr2[data-p="members"] section{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
 /* 시안: 포지션 무리는 흰 상자 없이 제목 줄 아래 카드만 (카드와 바탕 사이 여백) */

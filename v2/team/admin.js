@@ -2,7 +2,8 @@
 import { S, D, $, att, esc, md, wd, evName, started, evStart, isPlay, momClosed, momDeadline, momWinners, nameOf, people, guestReqs, guestsOf, scrimReady, won, pol, POS, QN, ROLE, UI,
   isAdmin, viewMode, route, backHref, render, toast, fail, sheet, closeSheet, confirmBox, setDoc, delDoc, patchDoc, sb, uid36, todayStr, ym, mLabel, monthsList, feeMode, paidOf, cameTo, held, attended,
   syncMyDues, refreshMembers, remindInfo, inviteUrl, canKick, profileOf, posFix, sport, voteState, closeAt, past, rulesFormInit, rulesFromForm, rulesTextOf, fineRulesOf, ruleKind,
-  curLineup, lineupPlayers, draftOf, formOf, autoLineup, FORMS, FORM_DESC, PICK, fitOf, KITS, isKit, kitHex, onKit, teamKit, recKitFor, kitSideOf, gkKitOf, JPATH, jerseyIcon, kitPicker, applyFix, spotXY, FUTSAL_N, FUT_FM, futOf, futDef, futDesc, jLabel, loadReqs, ls, APP, isCanceled, voteDaysOf, hmK } from "./main.js";
+  curLineup, lineupPlayers, draftOf, formOf, autoLineup, FORMS, FORM_DESC, PICK, fitOf, KITS, isKit, kitHex, onKit, teamKit, recKitFor, kitSideOf, gkKitOf, JPATH, jerseyIcon, kitPicker, applyFix, spotXY, FUTSAL_N, FUT_FM, futOf, futDef, futDesc, jLabel, loadReqs, ls, APP, isCanceled, voteDaysOf, hmK, lineXY, lineLabel } from "./main.js";
+import { zoneCourt, ZONES, zoneOf } from "./zone.js";
 import { C, IC, navBar, hd, hdTab, lrow, dlg, empty, sw, teamLogo, telFmt, telDigits } from "./ui.js";
 import { bigTicket, strip, whenText, kindOf, vsText, myStats, teamRecord, memberGroups, seasonEvents, cancelCard, numJersey } from "./member.js";
 import { canPlay, prefers, isKeeper } from "./lineup-core.js";
@@ -612,6 +613,27 @@ async function saveL(e, side, L) {
   const cur = S.events[e.id] || e;
   try { await setDoc("events", e.id, { ...cur, lineup: { ...(cur.lineup || {}), [side]: L } }); S.form.lineup = null; S.form.lineupFor = ""; render(); } catch (err) { fail(err); }
 }
+// 유니폼을 끌어 놓으면: 놓은 구역이 그 자리 포지션이 되고, 자리 좌표를 기억한다 (L.xy). 처음 옮길 때는 모든 자리 좌표를 같이 적어 다른 자리가 움직이지 않게
+const lzs = () => ZONES[sport() === "futsal" ? "futsal" : "soccer"];
+const gkLine = () => sport() === "futsal" ? 80 : 86;
+function lineMove(e, i, x, y) {
+  const side = sideOf(e); const cur = curLineup(e, side); if (!cur || !cur.formation || cur.formation[i] === undefined) return render();
+  const L = JSON.parse(JSON.stringify(cur)); const fkey = L.fkey || draftOf(e, side).fkey; const xy = lineXY(cur, cur.formation, fkey);
+  const old = L.formation[i]; let np = zoneOf(lzs(), x, y); if (isKeeper(old) !== isKeeper(np)) np = old;
+  if (!L.xy) L.xy = Object.fromEntries(L.formation.map((_, j) => [j, [Math.round(xy[j].x), Math.round(xy[j].y)]]));
+  L.xy[i] = [Math.round(x), Math.round(y)]; L.formation[i] = np;
+  // 이 자리에 고정한 사람은 새 포지션으로 고정을 옮긴다
+  if (np !== old) { const here = new Set(Object.values(L.q || {}).map(r => r && r[i]).filter(Boolean)); const fix = arr => (arr || []).forEach(p => { if (p.pos === old && here.has(p.u)) p.pos = np; }); fix(L.pins); fix(draftOf(e, side).pins); }
+  saveL(e, side, L);
+}
+zoneCourt("line", {
+  zoneAt: (x, y) => zoneOf(lzs(), x, y),
+  clamp: (k, x, y) => { const e = S.events[UI.lineEid]; const L = e && curLineup(e, sideOf(e)); const gk = L && isKeeper((L.formation || [])[k]); const g = gkLine();
+    return [Math.max(7, Math.min(93, x)), gk ? Math.max(g + 3, Math.min(95, y)) : Math.max(6, Math.min(g - 2, y))]; },
+  live: (el, k, lbl) => { const t = el.querySelector("span > span.bc"); if (t && !isKeeper(t.textContent)) t.textContent = lbl; },
+  drop: (k, x, y) => { const e = S.events[UI.lineEid]; if (!e || x == null) return render(); lineMove(e, Number(k), x, y); },
+  tap: k => { if (UI.lineEid) AACT.aSpot({ dataset: { eid: UI.lineEid, i: String(k) } }); },
+});
 // 고정한 자리: 분홍 이름표 위에 핀을 꽂는다 (2026-11-20 B안). 선호 밖 자리는 진짜 회색 이름표
 // 고정한 자리: 유니폼 어깨에 압정이 박힌 모양 (바늘이 들어간 구멍과 그림자). 머리는 지금 탭 색. 선호 밖 자리는 회색 이름표 (2026-11-23)
 const PINSVG = `<svg width="22" height="26" viewBox="0 0 22 26" aria-hidden="true" style="position:absolute;left:8px;top:-3px;z-index:3;overflow:visible;pointer-events:none"><ellipse cx="13.5" cy="22.6" rx="6" ry="2" fill="rgba(18,17,16,.3)"/><ellipse cx="8" cy="23" rx="2.2" ry="1.2" fill="${C.ink}"/><g transform="rotate(22 8 23)"><line x1="8" y1="14" x2="8" y2="23" stroke="${C.ink}" stroke-width="2" stroke-linecap="round"/><path d="M4 14h8l-1.5-4V6.5h1V4.5h-7v2h1V10z" fill="var(--sec)" stroke="${C.ink}" stroke-width="1.6" stroke-linejoin="round"/><path d="M6.2 7v2.6" stroke="${C.bg}" stroke-width="1.2" stroke-linecap="round"/></g></svg>`;
@@ -622,10 +644,11 @@ function aLineup(id) {
   const e = S.events[id]; if (!e) return null; const side = sideOf(e); const L = curLineup(e, side); const d = draftOf(e, side);
   const qn = QN[sport()]; const k = Math.min(UI.q || 1, qn); const fs = sport() === "futsal";
   const ps = lineupPlayers(e, side); const fl = L ? L.formation : formOf(d.fkey) || [];
-  const fkey = (L && L.fkey) || d.fkey; const xy = spotXY(fl, fkey); const q = (L && L.q && L.q[k]) || {};
+  const fkey = (L && L.fkey) || d.fkey; const xy = lineXY(L, fl, fkey); const q = (L && L.q && L.q[k]) || {}; UI.lineEid = id;
+  const lab = lineLabel(L, fkey);
   const pOf = u => ps.find(p => p.uid === u);
   const pinned = (u, i) => !!u && (d.pins || []).some(x => x.u === u && x.pos === fl[i] && x.qs.includes(k));
-  const fbtn = `<button type="button" class="btn sm" data-act="aForm" data-eid="${esc(id)}" style="margin-right:4px;font-family:'Barlow Condensed','IBM Plex Sans KR';font-size:16px">${fl.length ? esc(fs ? (futOf(fkey) && futOf(fkey).name ? fkey : fl.length + "대" + fl.length) : fkey) : "인원"} ▾</button>`;
+  const fbtn = `<button type="button" class="btn sm" data-act="aForm" data-eid="${esc(id)}" style="margin-right:4px;font-family:'Barlow Condensed','IBM Plex Sans KR';font-size:16px">${fl.length ? esc(lab ? lab.name : fs ? (futOf(fkey) && futOf(fkey).name ? fkey : fl.length + "대" + fl.length) : fkey) : "인원"} ▾</button>`;
   const sideTabs = e.type === "scrim" ? `<div class="grid2">${["A", "B"].map(s => `<button type="button" class="chip${side === s ? " on" : ""}" data-act="lineSide" data-v="${s}">${s}팀</button>`).join("")}</div>` : "";
   if (!fl.length) return `${hd("라인업 짜기", back("#/manage/" + id), { sub: evLabel(e), right: fbtn })}<div class="body">${sideTabs}<div class="box gray" style="gap:8px"><b>몇 명이 뛰나요?</b><span class="note" style="color:${C.ink}">골레이로를 포함한 한 팀 인원이에요. 참석 ${ps.length}명</span><div class="chips">${FUTSAL_N.map(n => `<button type="button" class="chip" data-act="aFormPick" data-eid="${esc(id)}" data-k="${esc(futDef(n + "대" + n))}">${n}대${n}</button>`).join("")}</div><span class="note">고르면 그 인원에서 가장 많이 쓰는 포메이션으로 시작해요. 포메이션은 위 버튼에서 바꿔요.</span></div></div>${nav("일정")}`;
   const cnt = {}; if (L) Object.values(L.q || {}).forEach(r => Object.values(r).forEach(u => { cnt[u] = (cnt[u] || 0) + 1; }));
@@ -637,7 +660,7 @@ function aLineup(id) {
   const spot = i => { const p = xy[i] || { x: 50, y: 50 }; const u = q[i]; const pin = pinned(u, i); const off = u && !pin && !prefers(pOf(u), fl[i]); const guest = !!u && String(u).startsWith("g:");
     const hex = isKeeper(fl[i]) ? kitHex(u && !guest ? gkKitOf(u) : "회색") : hexT; const nm = u ? (pOf(u) ? pOf(u).name : gname(e, u)).replace(" (용병)", "") : "빈자리";
     const tagBg = !u ? "rgba(251,247,239,.55)" : pin ? C.sec2 : off ? OFFPOS : C.bg;
-    return `<button type="button" class="spot" data-act="aSpot" data-eid="${esc(id)}" data-i="${i}" aria-label="${k}쿼터 ${esc(fl[i])} ${esc(nm)}${guest ? ", 용병" : ""}${pin ? ", 고정" : ""}${off ? ", 선호 밖 자리" : ""}" style="left:${p.x}%;top:${p.y}%;border:0;background:transparent;padding:0;gap:4px"><span style="position:relative;display:block;width:${JW}px;height:${Math.round(JW * 48 / 52)}px">${pin ? PINSVG : ""}${jerseyIcon(u ? hex : "rgba(251,247,239,.45)", JW, { dash: !u })}${jLabel(fl[i], u ? onKit(hex) : C.ink, big)}</span><span style="display:inline-flex;align-items:center;gap:4px;height:24px;box-sizing:border-box;margin-top:-6px;border:2px ${u ? "solid" : "dashed"} ${C.ink};border-radius:12px;background:${tagBg};padding:0 8px;font-size:12px;font-weight:700;white-space:nowrap;max-width:${big ? 104 : 88}px"><span style="display:contents">${guest ? GUESTMARK : ""}</span><span style="overflow:hidden;text-overflow:ellipsis">${esc(nm)}</span></span></button>`; };
+    return `<button type="button" class="spot" data-act="aSpot" data-eid="${esc(id)}" data-i="${i}"${L ? ` data-zdrag="${i}"` : ""} aria-label="${k}쿼터 ${esc(fl[i])} ${esc(nm)}${guest ? ", 용병" : ""}${pin ? ", 고정" : ""}${off ? ", 선호 밖 자리" : ""}" style="left:${p.x}%;top:${p.y}%;border:0;background:transparent;padding:0;gap:4px"><span style="position:relative;display:block;width:${JW}px;height:${Math.round(JW * 48 / 52)}px">${pin ? PINSVG : ""}${jerseyIcon(u ? hex : "rgba(251,247,239,.45)", JW, { dash: !u })}${jLabel(fl[i], u ? onKit(hex) : C.ink, big)}</span><span style="display:inline-flex;align-items:center;gap:4px;height:24px;box-sizing:border-box;margin-top:-6px;border:2px ${u ? "solid" : "dashed"} ${C.ink};border-radius:12px;background:${tagBg};padding:0 8px;font-size:12px;font-weight:700;white-space:nowrap;max-width:${big ? 104 : 88}px"><span style="display:contents">${guest ? GUESTMARK : ""}</span><span style="overflow:hidden;text-overflow:ellipsis">${esc(nm)}</span></span></button>`; };
   const kitRow = e.type === "match" ? (() => { const rec = recKitFor(e.oppKit);
     const kb = (k, l) => `<button type="button" class="box" data-act="aLineKit" data-eid="${esc(id)}" data-v="${k}" aria-pressed="${kk === k}" style="flex-direction:row;align-items:center;gap:8px;min-height:52px;padding:0 12px;border-radius:10px;text-align:left;box-shadow:${kk === k ? "3px 3px 0 #121110" : "none"};background:${kk === k ? C.sec2 : C.white}">${jerseyIcon(kitHex(tk[k]), 28)}<span style="display:flex;flex-direction:column;line-height:1.2"><b class="bc" style="font-size:16px">${l}</b><span style="font-size:12px">${esc(tk[k])}</span></span>${rec === k ? `<span class="tag" style="margin-left:auto">추천</span>` : ""}</button>`;
     return `<div class="fld"><div class="spread" style="align-items:baseline"><b style="font-size:16px">우리 유니폼</b><span class="note">${isKit(e.oppKit) ? `상대 ${esc(e.opponent || "팀")}: ${esc(e.oppKit)}` : "상대 색은 일정 고치기에서 골라요"}</span></div><div class="grid2">${kb("home", "HOME")}${kb("away", "AWAY")}</div></div>`; })()
@@ -651,7 +674,10 @@ function aLineup(id) {
   const emp = L ? fl.filter((_, i) => !q[i]) : [];
   const empErr = emp.length ? `<div class="err">${k}Q 빈자리 ${esc(emp.join(", "))}: ${fs ? (emp.some(isKeeper) ? "골레이로를 1선호나 2선호로 둔 선수가 없어요. " : "") + (emp.some(x => !isKeeper(x)) ? "뛸 수 있는 인원이 모자라요. " : "") : "이 포지션을 1선호나 2선호로 둔 선수가 없거나 모두 뛰고 있어요. "}자리를 눌러 직접 넣어 주세요.</div>` : "";
   const pitchH = big ? 640 : 560; const stripe = pitchH / 10;
-  const pitch = `<div class="pitch" style="height:${pitchH}px;background:repeating-linear-gradient(180deg,#64A823 0 ${stripe}px,#5B9A1F ${stripe}px ${stripe * 2}px)">${PITCH}${fl.map((_, i) => spot(i)).join("")}${!L ? `<span class="stamp" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-4deg);font-size:16px;white-space:nowrap">자동 배치를 눌러요</span>` : ""}</div>`;
+  // 구역 방식 (2026-12-02 시안): 끄는 동안만 포지션 구역이 보이고, 놓은 구역이 그 자리 포지션이 된다
+  const lzones = ZONES[fs ? "futsal" : "soccer"].map(([n, l, t, r, b]) => `<span class="lz" data-zone="${esc(n)}" aria-hidden="true" style="left:${l}%;top:${t}%;width:${r - l}%;height:${b - t}%"><span>${esc(n)}</span></span>`).join("");
+  const layNote = L ? `<span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;line-height:1.5;color:${C.sub}"><span style="flex:1 1 200px">유니폼을 끌어 구역 선을 넘기면 포지션이 바뀌고 포메이션도 따라 바뀌어요. 지금 <b style="color:${C.ink}">${esc(lab ? lab.name + (lab.custom ? ", 직접 만든 배치" : "") : fs ? (futOf(fkey) && futOf(fkey).name ? fkey : fl.length + "대" + fl.length) : fkey)}</b></span>${L.xy ? `<button type="button" class="btn xs" data-act="aLayReset" data-eid="${esc(id)}" style="flex:none">기본 배치로</button>` : ""}</span>` : "";
+  const pitch = `<div class="pitch" data-zcourt="line" style="height:${pitchH}px;background:repeating-linear-gradient(180deg,#64A823 0 ${stripe}px,#5B9A1F ${stripe}px ${stripe * 2}px)">${PITCH}${L ? lzones : ""}${fl.map((_, i) => spot(i)).join("")}${!L ? `<span class="stamp" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-4deg);font-size:16px;white-space:nowrap">자동 배치를 눌러요</span>` : ""}</div>`;
   if (big) { // PC: 휴대폰처럼 쿼터를 눌러 한 판씩 크게 보고, 옆에 사람마다 출전 쿼터 (시안 4-2-6)
     const forms = fs ? (() => { const f0 = futOf(fkey); const hc = f0 ? f0.hc : "";
       const hcs = FUTSAL_N.map(n => n + "대" + n).map(h => `<button type="button" class="fch${h === hc ? " on" : ""}" data-act="aFormPick" data-eid="${esc(id)}" data-k="${esc(futDef(h))}" aria-pressed="${h === hc}" style="justify-content:center;min-height:44px"><b class="bc">${h}</b></button>`).join("");
@@ -662,7 +688,7 @@ function aLineup(id) {
     return `${hd("라인업 짜기", back("#/manage/" + id), { sub: evLabel(e) })}<div class="body" style="gap:16px">
     ${sideTabs}${kitRow}${forms}
     <div style="display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:32px;align-items:start">
-      <div style="display:flex;flex-direction:column;gap:12px">${qcards}${pitch}${empErr}<span class="note">자리를 누르면 사람을 바꿔요. 회색 이름표는 1, 2선호가 아닌 자리, 분홍 핀은 고정한 자리예요.</span></div>
+      <div style="display:flex;flex-direction:column;gap:12px">${qcards}${pitch}${layNote}${empErr}<span class="note">자리를 누르면 사람을 바꿔요. 회색 이름표는 1, 2선호가 아닌 자리, 분홍 핀은 고정한 자리예요.</span></div>
       <section aria-label="출전 쿼터" style="display:flex;flex-direction:column"><span class="spread" style="align-items:baseline;border-bottom:2px solid ${C.ink};padding-bottom:8px"><b style="font-size:16px">출전 쿼터</b><span class="note">${L ? `${k}Q 쉬는 사람 ${bench.length}명` : "자동 배치를 누르면 나와요"}</span></span>${L ? order.map(prow).join("") : ""}</section>
     </div>
     </div><div class="cta pcl3"><button class="btn" data-act="aLinePdf" data-eid="${esc(id)}" ${L ? "" : "disabled"}>사진으로 저장</button><button class="btn" data-act="aAuto" data-eid="${esc(id)}">자동 배치</button><button class="btn o" data-act="lineShare" data-eid="${esc(id)}" ${L ? "" : "disabled"}>${shown ? "다시 알리기" : "팀원에게 알리기"}</button></div>`;
@@ -670,6 +696,7 @@ function aLineup(id) {
   return `${hd("라인업 짜기", back("#/manage/" + id), { sub: evLabel(e), right: fbtn })}<div class="body" style="gap:16px">
     ${sideTabs}${qcards}${kitRow}
     ${pitch}
+    ${layNote}
     ${empErr}
     ${L ? `<button type="button" class="btn sm" data-act="aLinePdf" data-eid="${esc(id)}" style="align-self:flex-end;gap:8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg>사진으로 저장</button>` : ""}
     ${L ? `<section style="display:flex;flex-direction:column;gap:8px">${head2("출전 쿼터", `<span class="note">${k}Q 쉬는 사람 ${bench.length}명</span>`)}<div style="display:grid;grid-template-columns:1fr 1fr;column-gap:16px">${order.map(qrow).join("")}</div></section>` : ""}
@@ -679,7 +706,7 @@ function aLineup(id) {
 // 앱 화면과 같은 모습: 모눈 바탕, 줄무늬 경기장, 먹색 테두리와 그림자, 우리 유니폼 색, 고정은 박힌 핀과 탭 색 이름표, 선호 밖은 회색, 용병 표. 저장하지 않은 지금 라인업 그대로
 async function lineImg(e) {
   const side = sideOf(e); const L = curLineup(e, side); if (!L) return;
-  const qn = QN[sport()]; const fl = L.formation || []; const fkey = L.fkey || draftOf(e, side).fkey; const xy = spotXY(fl, fkey); const fs = sport() === "futsal";
+  const qn = QN[sport()]; const fl = L.formation || []; const fkey = L.fkey || draftOf(e, side).fkey; const xy = lineXY(L, fl, fkey); const fs = sport() === "futsal";
   const ps = lineupPlayers(e, side); const pOf = u => ps.find(x => x.uid === u);
   const nm = u => (pOf(u) ? pOf(u).name : gname(e, u)).replace(" (용병)", "");
   const pins = L.pins || draftOf(e, side).pins || [];
@@ -1005,6 +1032,8 @@ export const AACT = {
     if (!curLineup(e, side)) { render(); return; } UI.q = 1; saveL(e, side, autoLineup(e, side)); toast("다시 짰어요"); },
   aLineKit: async t => { const e = S.events[t.dataset.eid]; if (!e || e.type !== "match") return; try { await patchDoc("events", e.id, { kit: t.dataset.v }); render(); toast(`${t.dataset.v.toUpperCase()} 유니폼으로 정했어요`); } catch (err) { fail(err); } },
   aLinePdf: t => { const e = S.events[t.dataset.eid]; if (e) lineImg(e).catch(err => fail(err)); },
+  aLayReset: t => { const e = S.events[t.dataset.eid]; if (!e) return; const side = sideOf(e); const cur = curLineup(e, side); if (!cur || !cur.xy) return;
+    const L = JSON.parse(JSON.stringify(cur)); const std = formOf(L.fkey || draftOf(e, side).fkey); if (std && std.length === L.formation.length) L.formation = std.slice(); delete L.xy; saveL(e, side, L); toast("기본 배치로 되돌렸어요"); },
   aAuto: t => { const e = S.events[t.dataset.eid]; if (!e) return; const side = sideOf(e); if (!formOf(draftOf(e, side).fkey, curLineup(e, side))) { toast("몇 명이 뛸지 먼저 골라 주세요"); return; } const L = autoLineup(e, side); L.pins = JSON.parse(JSON.stringify(draftOf(e, side).pins || [])); saveL(e, side, L); toast(draftOf(e, side).pins.length ? "고정한 자리는 두고 다시 짰어요" : sport() === "futsal" ? "쉬는 쿼터를 고르게 짰어요" : "휴식을 맞추고 1선호를 최대한 맞춰 짰어요"); },
   aSpot: t => { if (t.dataset.q) UI.q = Number(t.dataset.q); spotSheet(t.dataset.eid, Number(t.dataset.i)); },
   aPut: t => { const e = S.events[t.dataset.eid]; if (!e) return; const side = sideOf(e); closeSheet(); const L = putAt(e, side, Number(t.dataset.i), t.dataset.u); const off = L.offPin; delete L.offPin; saveL(e, side, L); if (off) toast("선호 포지션이 아니라 이 자리에 고정했어요"); },
