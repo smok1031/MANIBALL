@@ -1,5 +1,5 @@
 // 팀원 화면 (뉴버전 시안 4장 화면 구성). 운영진도 같은 화면을 쓰고, 운영진에게만 관리 버튼과 운영 탭이 더 보인다.
-import { lineXY, lineLabel, momDlText, recHidden, jLabel, isCanceled, isDemo, noLate, pol, rulesTextOf, fineRulesOf, $, D, POS, QN, ROLE, S, UI, att, cameTo, held, attended, closeSheet, confirmBox, esc, evName, evStart, fail, feeMode, guestReqs, guestsOf, isAdmin, isPlay, md, momClosed, momDeadline, momOpen, momWinners, myProfile, myUv, myVote, nameOf, noticesList, past, patchDoc, people, render, ruleKind, sb, sheet, sport, started, toast, todayStr, uid36, upcoming, voteState, wd, won, ym, mLabel, closeAt, remindInfo, promotedAt, spotXY, viewMode, fineAt, fineNow, fineText, lateCancel, ls, APP, maintLocked, KITS, isKit, kitHex, onKit, teamKit, kitSideOf, gkKitOf, jerseyIcon, kitPicker , myAsk, askCard, refreshTally, setDoc, hmK } from "./main.js";
+import { myMom, lineXY, lineLabel, momDlText, recHidden, jLabel, isCanceled, isDemo, noLate, pol, rulesTextOf, fineRulesOf, $, D, POS, QN, ROLE, S, UI, att, cameTo, held, attended, closeSheet, confirmBox, esc, evName, evStart, fail, feeMode, guestReqs, guestsOf, isAdmin, isPlay, md, momClosed, momDeadline, momOpen, momWinners, myProfile, myUv, myVote, nameOf, noticesList, past, patchDoc, people, render, ruleKind, sb, sheet, sport, started, toast, todayStr, uid36, upcoming, voteState, wd, won, ym, mLabel, closeAt, remindInfo, promotedAt, spotXY, viewMode, fineAt, fineNow, fineText, lateCancel, ls, APP, maintLocked, KITS, isKit, kitHex, onKit, teamKit, kitSideOf, gkKitOf, jerseyIcon, kitPicker , myAsk, askCard, refreshTally, setDoc, hmK } from "./main.js";
 import { C, IC, navBar, hd, hdTab, hdBrand, mngBtn, lrow, dlg, empty, initial, sw, teamLogo, telFmt } from "./ui.js";
 import { afeed, adminHomeRows } from "./admin.js";
 import { isKeeper } from "./lineup-core.js";
@@ -419,7 +419,7 @@ function recTicket(e) {
   const u = S.uid; const h = held(e); const came = attended(e, u); const win = momClosed(e) ? momWinners(e) : []; const v = (((S.rsvp[u] || {}).ev || {})[e.id]) || {};
   const tardy = (e.check || {})[u] === "late"; const late = came && !tardy && v.s === "late" && !noLate();
   const me = !h ? "출석" : came ? (tardy ? "지각" : late ? "늦참" : "참석") : "불참"; const meSub = !h ? "안 받음" : late && v.q ? v.q + "Q부터" : "";
-  const voted = !!(myUv().mom || {})[e.id];
+  const voted = !!myMom()[e.id];
   const mom = win.length ? `<span class="tag" style="align-self:flex-start;background:#FFECEF;color:#6B3440">MOM ${esc(win.map(nameOf).join(", "))}</span>`
     : momOpen(e) ? `<span class="tag" style="align-self:flex-start;background:${voted ? C.bg : C.yel};color:${C.ink}">${voted ? "MOM 투표 완료" : "MOM 투표하기"}</span>`
     : `<span style="font-size:12px;color:${C.sub}">${e.score || recHidden(e) ? "" : isPlay(e) ? "결과를 기다려요" : ""}</span>`;
@@ -463,7 +463,7 @@ function mGame(id) {
   const e = S.events[id]; if (!e) return mRecords(); const u = S.uid;
   if (MU.momFor === e.id) return mMomPick(e);
   const came = people().filter(x => attended(e, x.uid)); const t = D("tally")["mom-" + e.id] || { n: 0, c: {} };
-  const win = momClosed(e) ? momWinners(e) : []; const my = (myUv().mom || {})[e.id]; const iCame = attended(e, u);
+  const win = momClosed(e) ? momWinners(e) : []; const my = myMom()[e.id]; const iCame = attended(e, u);
   const goals = e.goals || []; const gcount = {}; goals.forEach(g => { gcount[g.uid] = (gcount[g.uid] || 0) + 1; });
   const home = e.type === "scrim" ? "A팀" : S.team.name; const away = e.type === "scrim" ? "B팀" : e.opponent || "상대";
   const res = resultWord(e); const won_ = e.score && +e.score.us > +e.score.them;
@@ -775,7 +775,7 @@ export const MACT = {
   mMomOpen: t => { MU.momFor = t.dataset.eid; MU.mom = ""; render(); window.scrollTo(0, 0); },
   mMomClose: (t, ev) => { ev.preventDefault(); MU.momFor = ""; render(); },
   mMomPick: t => { MU.mom = t.dataset.u; render(); },
-  mMomSend: async t => { const e = S.events[t.dataset.eid]; if (!e || !MU.mom) return; t.disabled = true; try { await patchDoc("uvote", S.uid, { mom: { [e.id]: MU.mom } }); MU.momFor = ""; MU.mom = ""; render(); toast("MOM 투표를 냈어요"); } catch (err) { t.disabled = false; fail(err); } },
+  mMomSend: async t => { const e = S.events[t.dataset.eid]; if (!e || !MU.mom) return; t.disabled = true; try { await patchDoc("mvote", S.uid, { mom: { [e.id]: MU.mom } }); MU.momFor = ""; MU.mom = ""; render(); toast("MOM 투표를 냈어요"); } catch (err) { t.disabled = false; fail(err); } },
   mCopyAcc: async () => { const b = S.settings.bank || {}; try { await navigator.clipboard.writeText(b.account || ""); toast("계좌를 복사했어요"); } catch (err) { toast("계좌번호를 길게 눌러 복사해 주세요"); } },
   mPosSlot: t => { S.form.slot = Number(t.dataset.k); render(); },
   mPosZone: t => posSet(S.form.slot === 2 ? "p2" : "p1", t.dataset.v),
