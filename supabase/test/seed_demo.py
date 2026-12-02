@@ -242,7 +242,7 @@ def gen_team(cfg):
         doc("mydues", u, {"dues": {"m-" + m: ("paid" if u in dues[m] else "") for m in months}, "paidAt": {"m-" + m: dues[m]["_at"][u] for m in months if u in dues[m]},
                           "fines": fd.get(u, []), "fee": fee, "mode": "monthly"})
     for k, u in enumerate(P):
-        doc("contacts", u, {"tel": "", "skip": True, "at": "{{T:-40:12:00}}"} if k % 9 == 6 else {"tel": "0100000%04d" % ((2000 + cfg["seed"] * 50 + k * 13) if u != ME else 99), "at": "{{T:-40:12:00}}"})
+        doc("contacts", u, {"tel": "", "skip": True, "at": "{{T:-40:12:00}}"} if k % 9 == 6 else {"tel": "01000000000", "at": "{{T:-40:12:00}}"})
     for room, who, body, at in cfg["chat"]:
         u = ME if who == "me" else ADM[0] if who == "a0" else ADM[1] if who == "a1" else P[who]
         if room == "ops" and ROLE[u] not in ("owner", "admin"): continue

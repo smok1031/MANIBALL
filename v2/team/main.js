@@ -5,7 +5,7 @@ import { SUPABASE_URL, SUPABASE_KEY } from "../../src/config.js";
 import { memberRoute, memberForm, MACT } from "./member.js";
 import { planLineup, canPlay, prefers, FIELD, isKeeper, fitOf } from "./lineup-core.js";
 import { adminRoute, adminForm, AACT, eventFormInit, remindLeft, remindSheet, playerSheet, rosterSheet } from "./admin.js";
-import { hd as uiHd, navBar, C, IC, teamLogo, setSec, telDigits, telFmt, telOk } from "./ui.js";
+import { hd as uiHd, navBar, C, IC, teamLogo, setSec, telDigits, telFmt, telOk, TEL } from "./ui.js";
 import { pushGateGo, pushInit, pushToggle, pushDetach, pushGateOn, vPushGate, pushGateCheck, pushGateOut, pushGateCopy, pushGateInstall } from "./push.js";
 import { chatLoad, chatOnChange, CHACT, evEnd } from "./chat.js";
 import { isPC, onPCChange, pcShell, pcSplit, pcMarkSel } from "./pc.js";
@@ -1638,6 +1638,7 @@ function startCreate() { S.flow = "create"; S.form = { name: "", sport: "futsal"
 function startProfile() { const p = myProfile() || {}; const dn = nameOf(S.uid); S.flow = "profile"; S.form = { name: p.name || (dn && !["팀원", "이름 없음", "나간 팀원", "모름"].includes(dn) ? dn : "") || suggestedName(), num: p.num || "", pos1: p.pos1 || "", pos2: p.pos2 || "", foot: p.foot || "" }; render(); }
 function suggestedName() { const m = (S.session && S.session.user.user_metadata) || {}; return String(m.nickname || m.name || m.full_name || "").slice(0, 20); }
 async function enter(tid) {
+  TEL.mask = isDemo();
   hist.set([]); // 팀을 바꾸면 뒤로 가기 기록도 새로
   try { await loadTeam(tid); } catch (e) { fail(e); S.flow = "create"; startCreate(); return; }
   if (!S.role) { ls.set("mb-team", null); await loadTeams(); if (S.teams.length) return enter(S.teams[0].id); return startCreate(); }

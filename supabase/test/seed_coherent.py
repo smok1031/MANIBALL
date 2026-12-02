@@ -245,10 +245,10 @@ for u in set(list(mom_votes) + list(poll)):
     d = {"mom": mom_votes.get(u, {})}
     if u in poll: d["poll"] = {"sn3": poll[u]}
     doc("uvote", u, d)
-# 팀 연락처 (운영진만 읽는다): 예시 번호는 010-0000-로 시작해 실제 번호가 아니다. 한 명은 안 남김
+# 팀 연락처 (운영진만 읽는다): 예시 번호는 모두 010-0000-0000 이고 체험 화면에는 010-xxxx-xxxx 로만 보인다. 한 명은 안 남김
 if MODE == "demo":
     for k, u in enumerate(P):
-        doc("contacts", u, {"tel": "", "skip": True, "at": "{{T:-50:12:00}}"} if k % 11 == 7 else {"tel": "0100000%04d" % (1000 + k * 37 if u != ME else 99), "at": "{{T:-50:12:00}}"})
+        doc("contacts", u, {"tel": "", "skip": True, "at": "{{T:-50:12:00}}"} if k % 11 == 7 else {"tel": "01000000000", "at": "{{T:-50:12:00}}"})
 
 # ===== 회비 (달마다): 지난 달까지는 거의 다 냈고 이번 달은 절반쯤. 내가 낼 돈은 회비와 벌금에서 계산
 months = ["{{m:%d}}" % k for k in ((-3, -2, -1, 0) if MODE == "demo" else (-2, -1, 0))]

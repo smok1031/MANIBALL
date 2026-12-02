@@ -104,5 +104,7 @@ export const initial = n => (String(n || "").replace(/[^0-9A-Za-z가-힣]/g, "")
 export const isRoute = re => re.test(route());
 // 휴대폰 번호 (2026-12-02 연락처): 010-1234-5678 꼴로 보여 주고, 숫자만 저장한다
 export const telDigits = v => String(v || "").replace(/\D/g, "").slice(0, 11);
-export const telFmt = v => { const d = telDigits(v); return d.length < 4 ? d : d.length < 8 ? d.slice(0, 3) + "-" + d.slice(3) : d.slice(0, 3) + "-" + d.slice(3, 7) + "-" + d.slice(7); };
+// 체험 팀(테스트 서버)에서는 예시 번호도 010-xxxx-xxxx 로만 보여 주고 전화는 걸지 않는다 (2026-12-02)
+export const TEL = { mask: false };
+export const telFmt = v => { const d = telDigits(v); if (TEL.mask && d.length === 11) return "010-xxxx-xxxx"; return d.length < 4 ? d : d.length < 8 ? d.slice(0, 3) + "-" + d.slice(3) : d.slice(0, 3) + "-" + d.slice(3, 7) + "-" + d.slice(7); };
 export const telOk = v => /^(010\d{8})?$/.test(telDigits(v)) && String(v || "").replace(/[\d\s-]/g, "") === "";
