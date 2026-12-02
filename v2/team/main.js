@@ -692,17 +692,27 @@ function momWinners(e) { const t = D("tally")["mom-" + e.id]; if (!t || !t.c) re
 const myUv = () => D("uvote")[S.uid] || {};
 const guestsOf = e => Object.entries(e.guests || {}).map(([id, g]) => ({ id, ...g }));
 
+// 서버(jsonb)는 키 순서를 바꿔서 돌려주므로, 키 순서와 상관없이 같은지 본다
+const sortKeys = x => Array.isArray(x) ? x.map(sortKeys) : x && typeof x === "object" ? Object.keys(x).sort().reduce((o, k) => { o[k] = sortKeys(x[k]); return o; }, {}) : x;
+const sameData = (a, b) => JSON.stringify(sortKeys(a)) === JSON.stringify(sortKeys(b));
 // 운영진: 팀원마다 본인만 보는 회비와 벌금 요약(mydues)을 맞춰 둔다
 async function syncMyDues(only) {
   if (!isAdmin()) return;
   const keys = feeMode() === "per_game" ? past().filter(e => isPlay(e)).map(e => "e-" + e.id) : feeMode() === "monthly" ? monthsList().map(m => "m-" + m) : [];
+  const rows = [];
   for (const m of S.members) {
     const u = m.user_id; if (only && !only.includes(u)) continue;
     const dues = {}; keys.forEach(k => { if (feeMode() === "per_game") { const e = S.events[k.slice(2)]; if (!e || !cameTo(e, u)) return; } dues[k] = paidOf(k, u) ? "paid" : ""; });
     const paidAt = {}; Object.keys(dues).forEach(k => { const at = ((D("dues")[k] || {})._at || {})[u]; if (at && dues[k] === "paid") paidAt[k] = at; });
     const data = { dues, paidAt, fines: finesOf(u).map(f => ({ id: f.id, date: f.date, eventId: f.eventId || "", reason: f.reason, amount: f.amount, paid: !!f.paid, paidAt: f.paidAt || "", at: f.at || "" })), fee: Number(S.settings.fee) || 0, mode: feeMode() };
-    if (JSON.stringify(D("mydues")[u] || null) !== JSON.stringify(data)) { try { await setDoc("mydues", u, data); } catch (e) { console.error(e); } }
+    if (sameData(D("mydues")[u] || null, data)) continue;
+    rows.push({ u, data, old: clone(D("mydues")[u]) });
   }
+  // 바뀐 사람만 한 번에 저장하고 화면도 한 번만 다시 그린다 (전에는 팀원 수만큼 따로 저장해서 화면이 그만큼 깜빡였어요)
+  if (!rows.length || maintLocked()) return;
+  rows.forEach(r => put("mydues", r.u, r.data)); scheduleRender();
+  const { error } = await sb.from("docs").upsert(rows.map(r => ({ team_id: S.tid, coll: "mydues", id: r.u, data: r.data })), { onConflict: "team_id,coll,id" });
+  if (error) { rows.forEach(r => { if (r.old === undefined) drop("mydues", r.u); else put("mydues", r.u, r.old); }); scheduleRender(); console.error(error); }
 }
 
 /* ---------- 회비 ---------- */
