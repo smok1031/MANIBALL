@@ -81,7 +81,9 @@ export function hd(title, back, opts = {}) {
 // 머리: 탭 첫 화면 (큰 제목)
 export const hdTab = (title, right = "") => `<header class="hd" style="padding:0 8px 0 12px"><h1>${esc(title)}</h1>${right}</header>`;
 // 머리: 팀 이름과 로고
-export const hdBrand = (right = "", back = "") => `<header class="hd">${back ? `<a class="ib" href="${esc(back)}" aria-label="뒤로">${IC.back}</a>` : ""}<span class="brand">${teamLogo(32)}<b>${esc(S.team ? S.team.name : "")}</b></span>${right}</header>`;
+export const hdBrand = (right = "", back = "", drop = false) => `<header class="hd">${back ? `<a class="ib" href="${esc(back)}" aria-label="뒤로">${IC.back}</a>` : ""}${drop
+  ? `<button type="button" class="brand tmsw" data-act="teamDrop" aria-expanded="false" aria-label="팀 바꾸기, 지금 ${esc(S.team ? S.team.name : "")}">${teamLogo(32)}<b>${esc(S.team ? S.team.name : "")}</b><span aria-hidden="true" style="flex:none;width:24px;height:24px;box-sizing:border-box;border:2px solid ${C.ink};border-radius:7px;background:${C.white};display:inline-flex;align-items:center;justify-content:center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="${C.ink}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span></button>`
+  : `<span class="brand">${teamLogo(32)}<b>${esc(S.team ? S.team.name : "")}</b></span>`}${right}</header>`;
 export const mngBtn = (act, extra = "") => `<button type="button" class="mng" data-act="${act}" aria-label="일정 관리" title="일정 관리"${extra}>${IC.sliders}</button>`;
 // 줄 버튼 (아이콘, 제목, 설명, 오른쪽)
 export function lrow({ href, act, data = "", icon, tone, title, sub, right, big, danger, attrs = "" }) {

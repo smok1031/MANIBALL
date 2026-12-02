@@ -46,7 +46,7 @@ export function pcShell(html) {
   const me = p.name || nameOf(S.uid);
   const role = { owner: "운영진", admin: "운영진", member: "팀원" }[S.role] || "";
   return `<div class="pcw"><aside class="pcs" aria-label="팀과 메뉴">${BRAND_()}
-    <button type="button" class="pct" data-act="switchTeam" aria-label="${esc((S.team && S.team.name) || "")}, 팀 바꾸기"><span class="pctl">${teamLogo(40)}</span><span class="pctx"><b>${esc((S.team && S.team.name) || "")}</b><span>${sport() === "soccer" ? "축구팀" : "풋살팀"}  ${role}</span></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="${C.ink}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h13l-3-3M20 16H7l3 3"></path></svg></button>
+    <button type="button" class="pct" data-act="teamDrop" aria-expanded="false" aria-haspopup="menu" aria-label="${esc((S.team && S.team.name) || "")}, 팀 바꾸기"><span class="pctl">${teamLogo(40)}</span><span class="pctx"><b>${esc((S.team && S.team.name) || "")}</b><span>${sport() === "soccer" ? "축구팀" : "풋살팀"}  ${role}</span></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="${C.ink}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h13l-3-3M20 16H7l3 3"></path></svg></button>
     <nav class="pnv" aria-label="메뉴">${nav}</nav>
     <div class="pco"><span class="pcoh"><i aria-hidden="true"></i>다른 팀과</span><nav class="pnv sm" aria-label="다른 팀과">${other}</nav></div>
     <div class="pcu"><span class="pcun" aria-hidden="true">${esc(p.num || "")}</span><span class="pcux"><b>${esc(me)}</b><span>카카오 계정 연결됨</span></span><button type="button" class="lnk" data-act="logout">로그아웃</button></div>

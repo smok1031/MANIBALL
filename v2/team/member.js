@@ -116,7 +116,7 @@ function mHome() {
   const req = (S.rsvp[S.uid] || {}).posReq; const pending = req && req.status === "req";
   const adm = isAdmin() && viewMode() === "admin";
   const ask = myAsk();
-  return `${hdBrand(bell(n))}<div class="body">
+  return `${hdBrand(bell(n), "", true)}<div class="body">
     ${ask ? askCard(ask, false) : ""}
     ${seasonPass(p)}
     ${pending && !adm ? `<div class="box gray" style="flex-direction:row;align-items:center;gap:12px;padding:12px 12px 12px 16px;border-radius:14px"><span style="flex:1;display:flex;flex-direction:column;gap:4px"><b style="display:flex;align-items:center;gap:8px;font-size:14px"><span class="tag blue">확인 중</span>포지션 변경 요청</b><span style="font-size:12px">${esc([req.pos1, req.pos2].filter(Boolean).join(", "))}로 요청했어요. 운영진이 확인하면 카드가 바뀌어요.</span></span><button class="btn xs" data-act="mPosCancel">요청 취소</button></div>` : ""}
@@ -124,7 +124,6 @@ function mHome() {
       return `<div class="box" style="gap:8px;border-radius:12px;padding:16px"><span class="row" style="gap:12px">${jerseyIcon(kitHex(gk), 44)}<span style="flex:1;display:flex;flex-direction:column;gap:4px"><b style="font-size:16px">골키퍼 유니폼 색</b><span class="note">${clash ? `우리 팀 HOME(${esc(tk.home)})이나 AWAY(${esc(tk.away)})와 같은 색이에요. 다른 색을 고르면 구분이 쉬워요.` : "골키퍼로 뛰는 쿼터에는 라인업에 이 색으로 보여요."}</span></span><b style="font-size:14px">${esc(gk)}</b></span>${kitPicker("mGkKit", gk)}</div>`; })() : ""}
     <section class="lst" aria-label="내 설정">
       ${lrow({ href: "#/posreq", icon: IC.target, tone: "pink", ...(adm ? { title: "내 포지션 바꾸기", sub: "운영진은 요청 없이 바로 바뀌어요" } : { title: "포지션 변경 요청", sub: "운영진이 확인하면 바뀌어요", right: pending ? "확인 중" : "" }) })}
-      ${lrow({ act: "switchTeam", icon: IC.swap, tone: "green", title: "팀 바꾸기", right: S.teams.length > 1 ? (S.teams.length - 1) + "팀 더" : "새 팀 만들기" })}
       ${pushRow(adm)}
       ${adm ? adminHomeRows() : ""}
       <div class="lr" style="cursor:default"><span class="ic" aria-hidden="true">${IC.user}</span><span class="tx"><b>카카오 계정</b><span>${esc(((S.session && S.session.user.user_metadata) || {}).nickname || "")}</span></span><span class="rt" style="display:inline-flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:50%;background:${isDemo() ? C.yel : C.ink}"></span>${isDemo() ? "체험 중" : "연결됨"}</span></div>

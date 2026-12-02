@@ -477,6 +477,19 @@ async function showTeams(mode) {
   try { await loadTeamsInfo(); } catch (e) { /* 이름과 권한만 보여 준다 */ }
   if (S.flow === "teams") render();
 }
+// 팀 바꾸기: 왼쪽 위 팀 이름(PC는 팀 칸)을 누르면 바로 아래로 내려오는 작은 창 (시안 2026-12-01). 예전 홈의 팀 바꾸기 줄과 팀 고르기 화면 대신
+function teamDrop(btn) {
+  const pc = isPC(); const r = btn.getBoundingClientRect();
+  const sub = t => { const x = (S.teamsInfo || {})[t.id]; return (x && x.sport ? (x.sport === "soccer" ? "축구팀" : "풋살팀") + "  " : "") + (ROLE[t.role] || "팀원"); };
+  const row = t => { const cur = t.id === S.tid; const x = (S.teamsInfo || {})[t.id];
+    return `<button type="button" role="menuitem" data-act="teamPick" data-id="${esc(t.id)}" ${cur ? 'aria-current="true"' : ""} style="display:flex;align-items:center;gap:10px;min-height:56px;padding:6px 8px;border:2px solid ${cur ? C.ink : "transparent"};border-radius:10px;background:${cur ? C.white : "transparent"};color:${C.ink};font-family:inherit;width:100%;text-align:left"><span style="flex:none;display:flex">${teamLogo(40, cur ? sport() : x && x.sport)}</span><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><b style="font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(t.name)}</b><span style="font-size:11px;color:${C.sub};white-space:pre">${sub(t)}</span></span>${cur ? `<svg aria-label="지금 팀" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="${C.ink}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>` : ""}</button>`; };
+  const top = Math.round(r.bottom + (pc ? 8 : -2)); const left = Math.round(pc ? r.left : 12);
+  $("#layer").innerHTML = `<div data-act="closeSheet" style="position:fixed;left:0;right:0;bottom:0;top:${pc ? 0 : Math.round(r.bottom)}px;z-index:60;background:${pc ? "transparent" : "rgba(18,17,16,.28)"}"></div>
+    <div role="menu" aria-label="팀 바꾸기" class="tdrop" style="position:fixed;left:${left}px;top:${top}px;z-index:61;width:${pc ? 300 : 268}px;max-width:calc(100vw - 24px);max-height:calc(100dvh - ${top + 16}px);overflow-y:auto;box-sizing:border-box;padding:8px;display:flex;flex-direction:column;gap:6px;border:2px solid ${C.ink};border-radius:14px;background:${C.bg};box-shadow:4px 4px 0 ${C.ink}">
+      <span style="padding:2px 6px 0;font-size:12px;font-weight:700;color:${C.sub}">팀 바꾸기</span>${S.teams.map(row).join("")}</div>`;
+  btn.setAttribute("aria-expanded", "true");
+  if (!S.teamsInfo) loadTeamsInfo().then(() => { if (document.querySelector("#layer .tdrop")) teamDrop(btn); }).catch(() => {});
+}
 const DEV = { phone: "휴대폰", pc: "PC" };
 const stamp = iso => { const d = new Date(new Date(iso).getTime() + 9 * 3600e3); return `${d.getUTCMonth() + 1}.${String(d.getUTCDate()).padStart(2, "0")} ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`; };
 // 초대 링크로 들어왔고 아직 팀원이 아니면: 가입 신청을 남긴다
@@ -1360,6 +1373,8 @@ const ACT = {
   },
   delEvent: t => confirmBox("일정 지우기", "이 일정과 참석 응답이 모두 사라져요. 되돌릴 수 없어요.", "지우기", async () => { try { await delDoc("events", t.dataset.eid); toast("지웠어요"); location.hash = "#/schedule"; } catch (e) { fail(e); } }, true),
   switchTeam: () => { closeSheet(); showTeams("switch"); },
+  teamDrop: t => { if (document.querySelector("#layer .tdrop")) { closeSheet(); t.setAttribute("aria-expanded", "false"); return; } teamDrop(t); },
+  teamPick: async t => { const id = t.dataset.id; closeSheet(); if (id === S.tid) return; S.teamsMode = "switch"; S.flow = ""; S.ready = false; render(); location.hash = "#/"; lastRoute = ""; await enter(id); },
   teamGo: async t => {
     const id = t.dataset.id;
     if (S.teamsMode === "switch" && id === S.tid && S.ready) { S.flow = ""; render(); return; }
