@@ -27,7 +27,7 @@
       }
     }
     var note = document.querySelector(".ctas ~ .note, .note");
-    if (note) note.textContent = "체험 팀에 운영진으로 들어가요. 이름과 기록은 모두 예시이고, 체험 팀은 하루 뒤 지워져요.";
+    if (note) note.textContent = "축구팀 5개, 풋살팀 3개에 들어가요. 팀을 바꿔 가며 운영진 화면과 팀원 화면을 모두 볼 수 있어요. 이름과 기록은 모두 예시이고, 하루 뒤 지워져요.";
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", run); else run();
 })();
