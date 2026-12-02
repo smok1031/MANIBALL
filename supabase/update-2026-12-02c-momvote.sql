@@ -53,8 +53,13 @@ begin
   if position('''mvote''' in d) = 0 then
     a := 'public.is_admin(new.team_id) and new.coll <> ''uvote''';
     n := (length(d) - length(replace(d, a, ''))) / length(a);
-    if n <> 1 then raise exception 'docs_member_guard 운영진 건너뛰기 조건이 % 곳이에요', n; end if;
-    d := replace(d, a, 'public.is_admin(new.team_id) and new.coll not in (''uvote'', ''mvote'')');
+    if n = 1 then d := replace(d, a, 'public.is_admin(new.team_id) and new.coll not in (''uvote'', ''mvote'')');
+    else -- 예전 모양: 운영진은 모든 규칙을 건너뛴다. mvote만은 운영진도 규칙대로
+      a := 'or public.is_admin(new.team_id) then return new;';
+      n := (length(d) - length(replace(d, a, ''))) / length(a);
+      if n <> 1 then raise exception 'docs_member_guard 운영진 건너뛰기 조건이 % 곳이에요', n; end if;
+      d := replace(d, a, 'or (public.is_admin(new.team_id) and new.coll <> ''mvote'') then return new;');
+    end if;
     a := 'elsif new.coll = ''uvote'' then';
     n := (length(d) - length(replace(d, a, ''))) / length(a);
     if n <> 1 then raise exception 'docs_member_guard uvote 갈래가 % 곳이에요', n; end if;
