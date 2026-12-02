@@ -545,10 +545,11 @@ function contactSheet() {
     <button class="btn o block" data-act="contactEdit">저장</button>${has ? `<button class="btn block" data-act="contactDel">번호 지우기 (동의 거두기)</button>` : ""}<button class="btn block" data-act="closeSheet">닫기</button></div>`);
 }
 async function checkContact(tid) {
-  if (isDemo() || S.tid !== tid || S.flow) return;
+  if (S.tid !== tid || S.flow) return;
   const { data, error } = await sb.rpc("my_contact", { p_team: tid });
   if (!error && S.tid === tid) { const was = S.myTel; S.myTel = data ? telDigits(data.tel) : null; if (was !== S.myTel && S.ready && !S.flow) render(); }
-  if (error || data || S.tid !== tid || S.flow || !S.ready) return; // 서버에 아직 없거나, 이미 물어봤으면 그냥 둔다
+  // 체험 팀에서는 번호를 묻지 않는다 (예시 번호만 보인다)
+  if (isDemo() || error || data || S.tid !== tid || S.flow || !S.ready) return; // 서버에 아직 없거나, 이미 물어봤으면 그냥 둔다
   if (ASK.shown && document.querySelector("#layer .askp")) { closeSheet(); ASK.shown = ""; } // 자리 물어봄 창은 연락처를 묻고 나서 다시 뜬다
   S.form = { tel: "", agA: false, agB: false }; S.flow = "contact"; render();
 }

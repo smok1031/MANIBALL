@@ -122,7 +122,7 @@ export function vMatch() {
   if (list === null) return frame("매칭", "", right, "", loading, "");
   if (list.err) return frame("매칭", "", right, "", errBox(list), "");
   if ((v === "inbox" || v === "new") && adm()) return inboxView("match", inbox, right);
-  const items = list.filter(x => !x.mine && pass(x));
+  const items = list.filter(x => !x.mine && pass(x) && (!x.team.sport || x.team.sport === sport())); // 같은 종목 팀만 (매칭 신청도 같은 종목만 된다)
   const sel = items.find(x => x.id === XT.sel.match) || items[0];
   const cards = items.length ? items.map(x => card(x, sel && x.id === sel.id, [chip(x.field === "yes" ? "구장 잡음" : "구장 없음", x.field === "yes" ? "" : "thin"), chip(`팀원 ${x.mem} + 용병 ${x.merc}`)].join(""), "xSel")).join("") : empty("이 조건에 맞는 매칭 글이 없어요", "거르기를 바꿔 보세요.");
   let panel = `<div class="pce">${empty("글을 골라 주세요", "왼쪽에서 누르면 여기에 자세히 나와요.")}</div>`;

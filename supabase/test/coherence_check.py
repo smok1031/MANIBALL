@@ -9,7 +9,7 @@ for coll, i, x in c.fetchall(): D.setdefault(coll, {})[i] = x
 c.execute(f"select user_id::text, role from {SCH}.members where team_id = %s", (TID,)); MEM = dict(c.fetchall())
 c.execute(f"select room, user_id::text, kind, created_at from {SCH}.chat where team_id = %s order by id", (TID,)); CHAT = c.fetchall()
 S = D["team"]["settings"]; RULE = {r["kind"]: r["amount"] for r in S["rules"]}
-bad = []
+bad = []; warn = []
 def chk(cond, msg):
     if not cond: bad.append(msg)
 KST = datetime.timezone(datetime.timedelta(hours=9))
@@ -40,18 +40,26 @@ for eid, e in seed_ev.items():
         for g in e.get("goals") or []:
             chk(g["uid"] in came, f"{eid}: 안 온 사람의 골 {g['uid']}")
             chk(not g.get("assist") or (g["assist"] in came and g["assist"] != g["uid"]), f"{eid}: 도움이 이상함 {g}")
-    for u, uv in D.get("uvote", {}).items():
+    for u, uv in list(D.get("uvote", {}).items()) + list(D.get("mvote", {}).items()):
         w = (uv.get("mom") or {}).get(eid)
         if w: chk(u in came and w in came and w != u, f"{eid}: MOM 투표가 이상함 {u} -> {w}")
-    lu = ((e.get("lineup") or {}).get("main") or {}).get("q") or {}
+    L = (e.get("lineup") or {}).get("main") or {}; lu = L.get("q") or {}; nf = len(L.get("formation") or []) or 11
     for q, slots in lu.items():
         ps = list(slots.values())
-        chk(len(ps) == len(set(ps)) == 11, f"{eid}: {q}쿼터 인원이 11명이 아니거나 겹침")
+        chk(len(ps) == len(set(ps)) == nf, f"{eid}: {q}쿼터 인원이 {nf}명이 아니거나 겹침")
         for p in ps:
-            chk(p in came or p in ck, f"{eid}: 안 온 사람이 라인업에 {p}")
+            chk((p in came or p in ck) if ck else (p in incap or p in (e.get("guests") or {})), f"{eid}: 안 온 사람이 라인업에 {p}")
             v = vs.get(p) or {}
             if v.get("s") == "late": chk(int(q) >= int(v.get("q") or 1), f"{eid}: 늦참이 고른 쿼터보다 먼저 뜀 {p}")
-        gk = slots.get("0"); chk(D["rsvp"][gk]["profile"]["pos1"] == "GK" or D["rsvp"][gk]["profile"]["pos2"] == "GK", f"{eid}: 골키퍼 자리에 골키퍼가 아님")
+        gk = slots.get("0"); KP = ("GK", "골레이로"); chk(D["rsvp"][gk]["profile"]["pos1"] in KP or D["rsvp"][gk]["profile"]["pos2"] in KP, f"{eid}: 골키퍼 자리에 골키퍼가 아님")
+    # 쉬는 쿼터가 붙지 않게 (늦참은 오기 전 쿼터 제외)
+    if lu:
+        qn = len(lu); kp = {u for u in (lu.get("1") or {}).values()} 
+        for u in {x for r in lu.values() for x in r.values()}:
+            frm = int((vs.get(u) or {}).get("q") or 1) if (vs.get(u) or {}).get("s") == "late" else 1
+            rest = [k for k in range(frm, qn + 1) if u not in (lu.get(str(k)) or {}).values()]
+            runs = sum(1 for k in rest if k + 1 in rest)
+            if runs: warn.append(f"{eid}: 연달아 쉼 {u[:13]} {rest}")
     for u, lc in (e.get("lateCancel") or {}).items():
         chk(vs.get(u, {}).get("s") == "no" and vs[u].get("lateCancel"), f"{eid}: 마감 뒤 불참 기록이 투표와 다름 {u}")
 # 벌금: 출석과 마감 뒤 불참에서만, 수칙 금액대로
@@ -79,6 +87,7 @@ for room, u, kind, at in CHAT:
     ok = MEM.get(u) in ("owner", "admin") or vs.get(u, {}).get("s") in ("yes", "late")
     chk(ok, f"{room}: 방에 없는 사람의 글 {u}")
     chk(at >= start(e) - H24 - datetime.timedelta(minutes=1), f"{room}: 방이 열리기 전 글 {at}")
-print("문제", len(bad), "개")
+print("문제", len(bad), "개, 연달아 쉼", len(warn), "개")
+for w in warn[:10]: print(" ~", w)
 for b in bad[:40]: print(" -", b)
 sys.exit(1 if bad else 0)

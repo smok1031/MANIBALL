@@ -11,6 +11,8 @@
 import sys, json, re, datetime
 
 MODE = sys.argv[1] if len(sys.argv) > 1 else "testfc"
+JSON_OUT = MODE == "demojson"   # seed_demo.py 가 체험 FC 묶음만 JSON으로 가져간다
+if JSON_OUT: MODE = "demo"
 SCH = sys.argv[2] if len(sys.argv) > 2 else "public"
 OWNER = sys.argv[3] if len(sys.argv) > 3 else "00000000-0000-0000-0000-00000000000a"
 TID = "7e57fc00-0000-4000-8000-000000000001"
@@ -72,24 +74,16 @@ rsvp = {u: {} for u in P}
 fines = []          # (id, uid, date, eid, kind, paid, at)
 check_of = {}
 
-FORM = ["GK", "LB", "CB", "CB", "RB", "CDM", "CDM", "LW", "CAM", "RW", "ST"]
-GROUP = {"GK": "GK", "LB": "D", "CB": "D", "RB": "D", "CDM": "M", "CM": "M", "CAM": "M", "LW": "A", "RW": "A", "ST": "A"}
+FORM = ["GK", "LB", "LCB", "RCB", "RB", "CDM", "CDM", "LW", "CAM", "RW", "ST"]   # 앱의 4-2-3-1
+def node_lineup(players, formation, qn):
+    """앱의 자동 배치(lineup-core.js)로 짠다: 1선호, 2선호 자리에만, 늦참은 고른 쿼터부터, 쉬는 쿼터가 붙지 않게"""
+    import subprocess, os
+    here = os.path.dirname(os.path.abspath(__file__))
+    out = subprocess.run(["node", os.path.join(here, "lineup_gen.mjs")], input=json.dumps([{"players": players, "formation": formation, "qn": qn}]), capture_output=True, text=True, check=True).stdout
+    return json.loads(out)[0]["q"]
 def lineup(came, late_from):
-    """쿼터마다 11명: 골키퍼는 골키퍼가, 나머지는 1선호, 2선호, 같은 줄 순서로. 늦참은 고른 쿼터부터. 쉬는 사람이 고르게 돌아간다"""
-    q = {}; rest = {u: 0 for u in came}
-    for qq in range(1, 5):
-        avail = [u for u in came if late_from.get(u, 1) <= qq]
-        avail.sort(key=lambda u: (-rest[u], came.index(u)))
-        pick, used = {}, set()
-        for stage in (lambda u, pos: PROF[u]["pos1"] == pos, lambda u, pos: PROF[u]["pos2"] == pos, lambda u, pos: GROUP[PROF[u]["pos1"]] == GROUP[pos] and pos != "GK", lambda u, pos: pos != "GK" and PROF[u]["pos1"] != "GK"):
-            for i, pos in enumerate(FORM):
-                if i in pick: continue
-                for u in avail:
-                    if u not in used and stage(u, pos): pick[i] = u; used.add(u); break
-        for u in avail:
-            if u not in used: rest[u] += 1
-        q[str(qq)] = {str(i): pick[i] for i in sorted(pick)}
-    return {"main": {"fkey": "4-2-3-1", "formation": FORM, "pins": [], "auto": True, "q": q}}
+    players = [{"uid": u, "name": NAME.get(u, ""), "from": late_from.get(u, 1), "pos": [PROF[u]["pos1"], PROF[u]["pos2"]]} for u in came]
+    return {"main": {"fkey": "4-2-3-1", "formation": FORM, "pins": [], "auto": True, "q": node_lineup(players, FORM, 4)}}
 
 def event(eid, e, yes, late=None, no=(), wait_ok=True, vote_day=-3):
     """투표: yes와 late 순서가 먼저 낸 순서. 정원 넘으면 대기. 시각은 경기 vote_day일 전 저녁"""
@@ -244,9 +238,17 @@ for k, u in enumerate(P[:17]):
 
 # ===== MOM 투표와 설문 투표 (uvote)
 for u in set(list(mom_votes) + list(poll)):
+    if MODE == "demo":   # MOM 표는 본인만 읽는 mvote에 (2026-12-02)
+        if u in mom_votes: doc("mvote", u, {"mom": mom_votes[u]})
+        if u in poll: doc("uvote", u, {"poll": {"sn3": poll[u]}})
+        continue
     d = {"mom": mom_votes.get(u, {})}
     if u in poll: d["poll"] = {"sn3": poll[u]}
     doc("uvote", u, d)
+# 팀 연락처 (운영진만 읽는다): 예시 번호는 010-0000-로 시작해 실제 번호가 아니다. 한 명은 안 남김
+if MODE == "demo":
+    for k, u in enumerate(P):
+        doc("contacts", u, {"tel": "", "skip": True, "at": "{{T:-50:12:00}}"} if k % 11 == 7 else {"tel": "0100000%04d" % (1000 + k * 37 if u != ME else 99), "at": "{{T:-50:12:00}}"})
 
 # ===== 회비 (달마다): 지난 달까지는 거의 다 냈고 이번 달은 절반쯤. 내가 낼 돈은 회비와 벌금에서 계산
 months = ["{{m:%d}}" % k for k in ((-3, -2, -1, 0) if MODE == "demo" else (-2, -1, 0))]
@@ -381,6 +383,9 @@ if MODE == "testfc":
     o.append("commit;")
     o.append(f"select (select count(*) from {SCH}.members where team_id = '{TID}') members, (select count(*) from {SCH}.docs where team_id = '{TID}') docs, (select count(*) from {SCH}.chat where team_id = '{TID}') chat;")
     print("\n".join(o))
+elif JSON_OUT:
+    print(J({"settings": SETTINGS, "members": [{"u": u, "role": ROLE[u], "name": NAME[u]} for u in P],
+             "docs": [{"c": c, "i": i, "x": x} for c, i, x in docs], "chat": chat}))
 else:
     pack = {"settings": SETTINGS, "members": [{"u": u, "role": ROLE[u], "name": NAME[u]} for u in P],
             "docs": [{"c": c, "i": i, "x": x} for c, i, x in docs], "chat": chat}
