@@ -3,7 +3,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_URL, SUPABASE_KEY } from "../../src/config.js";
 import { memberRoute, memberForm, MACT } from "./member.js";
-import { planLineup, canPlay, FIELD, isKeeper, fitOf } from "./lineup-core.js";
+import { planLineup, canPlay, prefers, FIELD, isKeeper, fitOf } from "./lineup-core.js";
 import { adminRoute, adminForm, AACT, eventFormInit, remindLeft, remindSheet, playerSheet, rosterSheet } from "./admin.js";
 import { hd as uiHd, navBar, C, IC, teamLogo, setSec } from "./ui.js";
 import { pushInit, pushToggle, pushDetach, pushGateOn, vPushGate, pushGateCheck, pushGateOut, pushGateCopy, pushGateInstall } from "./push.js";
@@ -64,6 +64,9 @@ const gkKitOf = u => { const p = (S.rsvp[u] && S.rsvp[u].profile) || {}; return 
 const JPATH = "M13 3 H19 C20 6 22 7 24 7 C26 7 28 6 29 3 H35 L46 12 L40 19 L37 17 V41 H11 V17 L8 19 L2 12 Z";
 // 유니폼 아이콘: 어느 크기든 테두리가 2px로 보이게 선 굵기를 맞춘다
 const jerseyIcon = (hex, w, o = {}) => `<svg viewBox="-2 -2 52 48" aria-hidden="true" style="display:block;flex:none;width:${w}px;height:${Math.round(w * 48 / 52)}px;overflow:visible"><path d="${JPATH}" fill="${hex}" stroke="#121110" stroke-width="${((o.bw || 2) * 52 / w).toFixed(2)}" stroke-linejoin="round"${o.dash ? ' stroke-dasharray="4 3"' : ""}/></svg>`;
+// 유니폼 안 글자: 몸통 안에 들어가게 크기를 맞춘다 (한글은 글자 크기만큼, 영문 대문자는 0.74배쯤 폭). 휴대폰 유니폼 72, PC 88
+const jLabel = (text, color, big) => { const [bw, mx, pad] = big ? [46, 18, 21] : [37, 16, 17]; const u = [...String(text)].reduce((a, c) => a + (/[가-힣]/.test(c) ? 0.95 : 0.74), 0) || 1;
+  return `<span class="bc" style="position:absolute;left:0;right:0;top:0;height:100%;box-sizing:border-box;padding-top:${pad}px;display:flex;align-items:center;justify-content:center;font-size:${Math.max(9, Math.min(mx, Math.floor(bw / u)))}px;font-weight:700;line-height:1;letter-spacing:-.2px;white-space:nowrap;color:${color}">${esc(text)}</span>`; };
 // 색 고르기 칸 (12색, 6칸씩 두 줄). 누르면 data-act에 data-v(색 이름)가 간다
 const kitPicker = (act, cur, extra = "", off = false) => `<div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px">${KITS.map(([n, h]) => `<button type="button" data-act="${act}" data-v="${n}" ${extra} aria-label="${n}" aria-pressed="${cur === n}" ${off ? "disabled" : ""} style="height:44px;padding:0;border:2px solid ${cur === n ? "#121110" : "transparent"};border-radius:10px;background:transparent;display:flex;align-items:center;justify-content:center"><span style="width:28px;height:28px;box-sizing:border-box;border-radius:50%;border:2px solid #121110;background:${h};display:flex;align-items:center;justify-content:center">${cur === n ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="${onKit(h)}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>` : ""}</span></button>`).join("")}</div>`;
 // 2026-11-20 측면 포지션을 하나로 묶음: 윙백은 풀백으로, 측면 미드필더는 윙어로 (예전 값은 posFix가 바꿔 읽는다)
@@ -783,8 +786,11 @@ function draftOf(e, side) {
   return (S.form.ldraft = { for: key, fkey: (L && L.fkey) || (sport() === "futsal" ? "" : Object.keys(forms)[0]), pins: JSON.parse(JSON.stringify((L && L.pins) || [])) });
 }
 // 풋살 "6대6"이면 GK 1명과 필드 5명
-const futsalN = fkey => { const n = parseInt(fkey, 10); return FUTSAL_N.includes(n) && String(fkey) === n + "대" + n ? n : 0; };
-const formOf = (fkey, L) => sport() === "futsal" ? (futsalN(fkey) ? ["골레이로", ...Array(futsalN(fkey) - 1).fill(FIELD)] : (L && L.formation) || null) : FORMS.soccer[fkey] || (L && L.formation) || Object.values(FORMS.soccer)[0];
+const futsalN = fkey => { const f = futOf(fkey); return f && f.n >= 3 && f.n <= 11 ? f.n : 0; };
+// 풋살 포메이션이 있으면 골레이로와 픽소, 아라, 피보 자리. 예전 "6대6"은 골레이로와 필드 자리
+const formOf = (fkey, L) => { if (sport() !== "futsal") return FORMS.soccer[fkey] || (L && L.formation) || Object.values(FORMS.soccer)[0];
+  const f = futOf(fkey); if (f && f.pts) return ["골레이로", ...f.pts.map(([, y]) => FUT_POS(y))];
+  return futsalN(fkey) ? ["골레이로", ...Array(futsalN(fkey) - 1).fill(FIELD)] : (L && L.formation) || null; };
 // 자동 배치: 지정한 선수를 먼저 넣고, 나머지는 자기 1선호, 2선호 포지션에만 들어간다 (lineup-core.js). 포메이션은 운영진이 고른 것을 쓴다
 function autoLineup(e, side) {
   const d = draftOf(e, side); const formation = formOf(d.fkey, curLineup(e, side)); const qn = QN[sport()];
@@ -794,6 +800,7 @@ function autoLineup(e, side) {
 const qText = (qs, qn) => qs.length === qn ? "전 쿼터" : qs.slice().sort((a, b) => a - b).join(", ") + "쿼터";
 // 경기장 위 자리 좌표: 줄(rowsOf)마다 위에서 아래로, 줄 안에서는 왼쪽에서 오른쪽으로
 function spotXY(formation, fkey) {
+  const f = futOf(fkey); if (f && f.pts && formation.length === f.pts.length + 1 && isKeeper(formation[0])) { const out = { 0: { x: 50, y: FUT_GK_Y } }; f.pts.forEach(([x, y], j) => { out[j + 1] = { x, y }; }); return out; }
   const rows = rowsOf(formation, fkey); const out = {}; const R = rows.length;
   rows.forEach((r, ri) => {
     const y = R === 1 ? 50 : 11 + ri * (80 / (R - 1)); const n = r.length;
@@ -809,7 +816,7 @@ function fixSheet(eid) {
   const p = lineupPlayers(e, side).find(x => x.uid === st.u); if (!p) return;
   const why = k => p.from > k ? `${p.from}쿼터부터 와요` : d.pins.some(x => x.u === p.uid && x.pos !== pos && x.qs.includes(k)) ? "다른 자리에 고정돼 있어요" : d.pins.filter(x => x.u !== p.uid && x.pos === pos && x.qs.includes(k)).length >= formation.filter(s => s === pos).length ? `${pos} 자리가 다 고정돼 있어요` : "";
   const ks = Array.from({ length: qn }, (_, i) => i + 1); const okQs = ks.filter(k => !why(k));
-  sheet(`<h3>${esc(p.name)}, ${esc(pos)} 자리 고정</h3><span class="hint">고정할 쿼터를 골라요. 자동 배치를 다시 눌러도 고정한 자리는 그대로예요.${canPlay(p, pos) ? "" : ` ${esc(p.name)}의 1선호, 2선호는 ${esc([p.pos[0], p.pos[1]].filter(Boolean).join(", ") || "없음")}예요.`}</span>
+  sheet(`<h3>${esc(p.name)}, ${esc(pos)} 자리 고정</h3><span class="hint">고정할 쿼터를 골라요. 자동 배치를 다시 눌러도 고정한 자리는 그대로예요.${prefers(p, pos) ? "" : ` ${esc(p.name)}의 1선호, 2선호는 ${esc([p.pos[0], p.pos[1]].filter(Boolean).join(", ") || "없음")}예요.`}</span>
     <div class="chips"><button class="chip sm ${okQs.length && okQs.every(k => st.qs.includes(k)) ? "on" : ""}" data-act="fixQ" data-v="all">전체</button>${ks.map(k => why(k) ? `<button class="chip sm" disabled style="opacity:.35">${k}Q</button>` : `<button class="chip sm ${st.qs.includes(k) ? "on" : ""}" data-act="fixQ" data-v="${k}">${k}Q</button>`).join("")}</div>
     ${ks.filter(why).length ? `<span class="hint">${ks.filter(why).map(k => k + "Q " + why(k)).join(", ")}</span>` : ""}
     <button class="btn pri" data-act="fixSave" data-eid="${esc(eid)}" ${st.qs.length ? "" : "disabled"}>${st.qs.length ? qText(st.qs, qn) + " 고정하기" : "고정하기"}</button><button class="btn" data-act="closeSheet">닫기</button>`);
@@ -847,7 +854,7 @@ function vLineup(id) {
     return `<span aria-label="${esc(fl[i])}${me ? ", 내 자리" : ""}" style="position:absolute;left:${p.x}%;top:${p.y}%;transform:translate(-50%,-50%);border-radius:10px;padding:4px ${p.tight ? 6 : 8}px;min-width:44px;box-sizing:border-box;font-size:${p.tight ? 11 : 12}px;font-weight:700;text-align:center;line-height:1.35;white-space:nowrap;${me ? "background:#DCFCE7;color:#111827;box-shadow:0 0 0 3px #15803D,0 2px 6px rgba(0,0,0,.2)" : "background:rgba(255,255,255,.72);color:#6B7280;box-shadow:0 2px 6px rgba(0,0,0,.15)"}"><span style="font-size:10px;color:#6B7280">${esc(fl[i])}</span>${me ? "<br>나" : ""}</span>`; };
   const tag = i => {
     if (!edit) return mtag(i);
-    const pos = fl[i]; const u = q[i]; const p = xy[i]; const fixd = pinned(u, pos); const off = u && !fixd && !canPlay(pOf(u), pos); const keep = isKeeper(pos);
+    const pos = fl[i]; const u = q[i]; const p = xy[i]; const fixd = pinned(u, pos); const off = u && !fixd && !prefers(pOf(u), pos); const keep = isKeeper(pos);
     const bg = !u ? "rgba(255,255,255,0.72)" : u === S.uid && !edit ? "#DCFCE7" : keep ? "#FEF3C7" : "#FFFFFF";
     return `<button ${edit ? `data-act="lineSpot" data-i="${i}"` : "disabled"} aria-label="${esc(pos)} ${esc(u ? nm(u) : "빈자리")}" style="position:absolute;left:${p.x}%;top:${p.y}%;transform:translate(-50%,-50%);border:0;background:${bg};color:${u ? "#111827" : "#6B7280"};border-radius:10px;padding:4px ${p.tight ? 6 : 8}px;min-width:44px;min-height:40px;font-size:${p.tight ? 11 : 12}px;font-weight:700;text-align:center;line-height:1.35;box-shadow:0 2px 6px rgba(0,0,0,.15);white-space:nowrap;opacity:1;${sel === i ? "outline:2px solid #15803D;outline-offset:1px;" : ""}"><span style="color:#6B7280;font-size:10px">${esc(pos)}${fixd ? ` <span style="background:#15803D;color:#FFFFFF;border-radius:5px;padding:0 4px;font-size:9px">고정</span>` : ""}</span><br>${u ? esc(nm(u)) : "빈자리"}${off ? `<br><span style="color:#B91C1C;font-size:10px">포지션 아님</span>` : ""}</button>`;
   };
@@ -886,7 +893,7 @@ function vLineup(id) {
   return `${top("라인업" + (edit ? " 짜기" : ""), "#/event/" + e.id, edit && L ? `<button class="btn sm pri" data-act="saveLineup" data-eid="${esc(e.id)}">저장</button>` : "")}<div class="body" style="gap:12px">
     <div class="spread"><span><b style="font-size:16px">${esc(md(e.date) + " " + wd(e.date) + " " + (e.time || "") + " " + evName(e))}</b><br><span style="font-size:12px;color:#6B7280">참석 ${a.yes.length}명${a.late.length ? ", 늦참 " + a.late.length + "명" : ""}${guestsOf(e).length ? ", 용병 " + guestsOf(e).length + "명" : ""}</span></span>${formBtn}</div>
     ${e.type === "scrim" ? `<div class="chips"><button class="chip sm ${side === "A" ? "on" : ""}" data-act="lineSide" data-v="A">A팀 (조끼)</button><button class="chip sm ${side === "B" ? "on" : ""}" data-act="lineSide" data-v="B">B팀</button></div>` : ""}
-    ${askN ? `<div class="card" style="gap:8px"><b>몇 명이 뛰나요?</b><span class="hint">골레이로를 포함한 한 팀 인원이에요. 참석 ${ps.length}명</span><div class="chips">${FUTSAL_N.map(n => `<button class="chip" data-act="lineFormPick" data-eid="${esc(e.id)}" data-k="${n}대${n}">${n}대${n}</button>`).join("")}</div></div>`
+    ${askN ? `<div class="card" style="gap:8px"><b>몇 명이 뛰나요?</b><span class="hint">골레이로를 포함한 한 팀 인원이에요. 참석 ${ps.length}명</span><div class="chips">${FUTSAL_N.map(n => `<button class="chip" data-act="lineFormPick" data-eid="${esc(e.id)}" data-k="${esc(futDef(n + "대" + n))}">${n}대${n}</button>`).join("")}</div></div>`
       : !L && !edit ? `<div class="card empty"><b>아직 라인업이 없어요</b><span class="hint">운영진이 라인업을 알리면 여기에 보여요.</span></div>`
       : `${myCard}${qtabs}${pitch}
     ${edit ? (sel != null ? selCard() : `<span style="font-size:12px;color:#6B7280;text-align:center">선수를 눌러 휴식 선수와 바꾸거나, 그 자리에 고정해요</span>`) : ""}
@@ -1078,7 +1085,7 @@ const ACT2 = {
     if (old) d.pins = d.pins.map(x => x.u === old && x.pos === slot ? { ...x, qs: x.qs.filter(z => z !== k) } : x).filter(x => x.qs.length);
     row[UI.sel] = pl.uid; L.pins = JSON.parse(JSON.stringify(d.pins)); S.form.lineup = L; S.form.lineupFor = e.id + side; UI.sel = null; render(); },
   lineForm: t => { const e = S.events[t.dataset.eid]; const forms = FORMS[sport()];
-    if (sport() === "futsal") { sheet(`<h3>몇 명이 뛰나요?</h3><span class="hint">골레이로를 포함한 한 팀 인원이에요. 참석 ${att(e).in}명</span><div class="chips">${FUTSAL_N.map(n => `<button class="chip" data-act="lineFormPick" data-eid="${esc(e.id)}" data-k="${n}대${n}">${n}대${n}</button>`).join("")}</div><button class="btn" data-act="closeSheet">닫기</button>`); return; }
+    if (sport() === "futsal") { sheet(`<h3>몇 명이 뛰나요?</h3><span class="hint">골레이로를 포함한 한 팀 인원이에요. 참석 ${att(e).in}명</span><div class="chips">${FUTSAL_N.map(n => `<button class="chip" data-act="lineFormPick" data-eid="${esc(e.id)}" data-k="${esc(futDef(n + "대" + n))}">${n}대${n}</button>`).join("")}</div><button class="btn" data-act="closeSheet">닫기</button>`); return; }
     sheet(`<h3>포메이션 고르기</h3><span class="hint">참석 ${att(e).in}명</span><div class="list">${(sport() === "soccer" ? PICK : Object.keys(forms)).map(k => `<button class="li" data-act="lineFormPick" data-eid="${esc(e.id)}" data-k="${esc(k)}" style="border:0;border-bottom:1px solid #F3F4F6;background:none;text-align:left;width:100%"><span style="flex:1"><b>${sport() === "soccer" ? "11대11" : forms[k].length + "대" + forms[k].length}, ${esc(k)}</b><br><span class="hint">${esc(FORM_DESC[k] || forms[k].join(", "))}</span></span></button>`).join("")}</div><button class="btn" data-act="closeSheet">닫기</button>`); },
   lineFormPick: t => { closeSheet(); const e = S.events[t.dataset.eid]; const side = e.type === "scrim" ? UI.side : "main"; { const d = draftOf(e, side); d.fkey = t.dataset.k; const nf = formOf(t.dataset.k) || []; const before = d.pins.length; d.pins = d.pins.filter(x => nf.includes(x.pos)); if (d.pins.length < before) setTimeout(() => toast("새 포메이션에 없는 자리의 고정은 풀었어요"), 1800); }
     const what = sport() === "futsal" ? t.dataset.k + "로 정했어요" : "포메이션을 골랐어요";
@@ -1581,7 +1588,28 @@ const FORMS = {
 // 고를 수 있는 축구 포메이션 6개 (아마추어, 동호인 리그에서 많이 쓰는 것). 예전에 저장한 다른 포메이션 라인업도 그대로 보이도록 FORMS에는 10개를 남겨 둔다
 const PICK = ["4-4-2", "4-2-3-1", "4-3-3", "4-4-1-1", "4-1-2-1-2", "3-5-2"];
 const FORM_DESC = { "4-4-2": "수비 4, 미드 4, 공격 2", "4-3-3": "수비형 미드 1, 윙어 2", "4-2-3-1": "수비형 미드 2, 공격형 미드 1", "4-1-4-1": "수비형 미드 1, 미드 4, 공격 1", "4-4-1-1": "미드 4, 공격형 미드 1, 공격 1", "4-1-2-1-2": "4-4-2 다이아몬드", "3-5-2": "센터백 3, 측면 2, 공격 2", "3-4-3": "센터백 3, 윙백 2, 공격 3", "5-3-2": "수비 5, 미드 3, 공격 2", "5-4-1": "수비 5, 미드 4, 공격 1" };
-const FUTSAL_N = [3, 4, 5, 6, 7, 8, 9, 10, 11];
+const FUTSAL_N = [4, 5, 6, 7, 8, 9];
+// 풋살: 몇 대 몇(4대4부터 9대9)을 고르고, 그 인원에서 많이 쓰는 포메이션 중 하나를 고른다 (22개, 각 인원의 첫 번째가 가장 많이 쓰는 것)
+// 숫자는 골레이로를 뺀 필드 선수의 자리 [가로 퍼센트, 세로 퍼센트]. 뒤(세로 60 이상)는 픽소, 가운데와 측면은 아라, 앞(35 미만)은 피보
+const FUT_FM = {
+  "4대4": [["1-2", [[50, 66], [25, 40], [75, 40]]], ["2-1", [[28, 64], [72, 64], [50, 26]]], ["1-1-1", [[50, 66], [50, 44], [50, 21]]]],
+  "5대5": [["3-1", [[50, 68], [18, 58], [82, 58], [50, 24]]], ["1-2-1", [[50, 67], [20, 45], [80, 45], [50, 21]]], ["2-2", [[30, 64], [70, 64], [30, 30], [70, 30]]], ["4-0", [[14, 50], [38, 54], [62, 54], [86, 50]]]],
+  "6대6": [["2-2-1", [[30, 68], [70, 68], [16, 45], [84, 45], [50, 21]]], ["2-1-2", [[30, 68], [70, 68], [50, 47], [30, 25], [70, 25]]], ["3-1-1", [[20, 66], [50, 70], [80, 66], [50, 46], [50, 21]]], ["1-3-1", [[50, 70], [16, 47], [50, 47], [84, 47], [50, 21]]]],
+  "7대7": [["2-3-1", [[30, 70], [70, 70], [16, 47], [50, 49], [84, 47], [50, 21]]], ["3-2-1", [[20, 68], [50, 72], [80, 68], [32, 47], [68, 47], [50, 21]]], ["3-1-2", [[20, 68], [50, 72], [80, 68], [50, 49], [32, 24], [68, 24]]], ["2-2-2", [[30, 70], [70, 70], [30, 47], [70, 47], [30, 24], [70, 24]]]],
+  "8대8": [["3-3-1", [[20, 70], [50, 73], [80, 70], [16, 48], [50, 50], [84, 48], [50, 21]]], ["2-3-2", [[30, 72], [70, 72], [16, 49], [50, 51], [84, 49], [32, 24], [68, 24]]], ["3-2-2", [[20, 70], [50, 73], [80, 70], [32, 49], [68, 49], [32, 24], [68, 24]]]],
+  "9대9": [["3-3-2", [[20, 71], [50, 73], [80, 71], [16, 48], [50, 50], [84, 48], [34, 22], [66, 22]]], ["3-2-3", [[20, 71], [50, 73], [80, 71], [32, 50], [68, 50], [16, 26], [50, 21], [84, 26]]], ["2-3-3", [[30, 71], [70, 71], [16, 48], [50, 50], [84, 48], [16, 26], [50, 21], [84, 26]]], ["4-3-1", [[14, 68], [38, 72], [62, 72], [86, 68], [20, 48], [50, 50], [80, 48], [50, 21]]]]
+};
+const FUT_POS = y => y >= 60 ? "픽소" : y >= 35 ? "아라" : "피보";
+const FUT_GK_Y = 88;
+// "6대6 2-2-1" → { n: 6, hc: "6대6", name: "2-2-1", pts }. 예전 라인업("6대6")은 name 없이 n만
+function futOf(fkey) {
+  const m = String(fkey || "").match(/^(\d+)대(\d+)(?: (\S+))?$/); if (!m || m[1] !== m[2]) return null;
+  const n = Number(m[1]); const hc = n + "대" + n; const f = m[3] && FUT_FM[hc] ? FUT_FM[hc].find(x => x[0] === m[3]) : null;
+  return { n, hc, name: f ? f[0] : "", pts: f ? f[1] : null };
+}
+const futDef = hc => FUT_FM[hc] ? hc + " " + FUT_FM[hc][0][0] : hc;
+const futDesc = pts => ["픽소", "아라", "피보"].map(p => [p, pts.filter(([, y]) => FUT_POS(y) === p).length]).filter(x => x[1]).map(x => x.join(" ")).join(", ");
+
 const LINE = p => isKeeper(p) ? 0 : ["DF", "LB", "LCB", "CB", "RCB", "RB"].includes(p) ? 1 : ["LWB", "RWB", "CDM", "MF", "CM", "LM", "RM"].includes(p) ? 2 : p === "CAM" ? 3 : 4;
 // 경기장 줄: 축구는 포메이션 숫자대로(4-2-3-1이면 4, 2, 3, 1), 풋살은 필드 선수를 3명씩. 옛 라인업은 자리 이름으로 나눈다
 function rowsOf(formation, fkey) {
@@ -1604,4 +1632,4 @@ function vRest(id) {
 
 // member.js와 admin.js가 같이 쓰는 것
 onPCChange(() => render());
-export { MBRAND, held, attended, checkTaken, KITS, isKit, kitHex, onKit, teamKit, kitClash, recKitFor, kitSideOf, gkKitOf, JPATH, jerseyIcon, kitPicker, PICK, fitOf, isCanceled, isDemo, maintLocked, scheduleRender, backHref, delDoc, FUTSAL_N, loadReqs, ls, APP, route, viewMode, fineAt, fineNow, fineText, lateCancel, spotXY, delSheet, curLineup, lineupPlayers, draftOf, formOf, autoLineup, FORMS, FORM_DESC, applyFix, qText, rowsOf, loadTeam, enter, showTeams, inviteUrl, policyFromForm as polFromForm, posFix, profileOf, refreshTally, hmK, promotedAt, ampm, closeAt, voteTimeOf, voteDaysOf, $, D, KIT, LOGO, POS, QN, ROLE, S, UI, att, cameTo, canKick, closeSheet, closeText, confirmBox, dotDate, esc, evName, evStart, eventCard, fail, feeMode, finesOf, guestReqs, guestsOf, ini, isAdmin, isPlay, jersey, joinedOf, lateRow, mLabel, md, momClosed, momDeadline, momOpen, momWinners, monthsList, myProfile, myUv, myVote, nameOf, nav, noticeCard, noticesList, paidOf, parseRoster, past, patchDoc, people, qs, refreshMembers, remindInfo, render, ruleAmt, ruleKind, sb, scrimReady, setDoc, setView, sheet, sport, started, syncMyDues, toast, todayStr, top, uid36, unclaimed, upcoming, voteRow, voteState, wd, won, ym };
+export { jLabel, FUT_FM, futOf, futDef, futDesc, MBRAND, held, attended, checkTaken, KITS, isKit, kitHex, onKit, teamKit, kitClash, recKitFor, kitSideOf, gkKitOf, JPATH, jerseyIcon, kitPicker, PICK, fitOf, isCanceled, isDemo, maintLocked, scheduleRender, backHref, delDoc, FUTSAL_N, loadReqs, ls, APP, route, viewMode, fineAt, fineNow, fineText, lateCancel, spotXY, delSheet, curLineup, lineupPlayers, draftOf, formOf, autoLineup, FORMS, FORM_DESC, applyFix, qText, rowsOf, loadTeam, enter, showTeams, inviteUrl, policyFromForm as polFromForm, posFix, profileOf, refreshTally, hmK, promotedAt, ampm, closeAt, voteTimeOf, voteDaysOf, $, D, KIT, LOGO, POS, QN, ROLE, S, UI, att, cameTo, canKick, closeSheet, closeText, confirmBox, dotDate, esc, evName, evStart, eventCard, fail, feeMode, finesOf, guestReqs, guestsOf, ini, isAdmin, isPlay, jersey, joinedOf, lateRow, mLabel, md, momClosed, momDeadline, momOpen, momWinners, monthsList, myProfile, myUv, myVote, nameOf, nav, noticeCard, noticesList, paidOf, parseRoster, past, patchDoc, people, qs, refreshMembers, remindInfo, render, ruleAmt, ruleKind, sb, scrimReady, setDoc, setView, sheet, sport, started, syncMyDues, toast, todayStr, top, uid36, unclaimed, upcoming, voteRow, voteState, wd, won, ym };

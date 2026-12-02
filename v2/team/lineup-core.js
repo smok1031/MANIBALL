@@ -16,7 +16,12 @@ export const isKeeper = s => s === "GK" || s === "골레이로";
 // 축구 센터백은 LCB, CB, RCB로 나뉜다. 예전에 CB로 고른 선수는 셋 다 갈 수 있고, LCB와 RCB 선수는 가운데 CB 자리도 갈 수 있다
 const CBS = ["LCB", "CB", "RCB"];
 export const posFits = (pp, slot) => !!pp && !!slot && (pp === slot || (pp === "CB" && CBS.includes(slot)) || (slot === "CB" && CBS.includes(pp)));
-export const canPlay = (p, slot) => !!p && !!slot && (slot === FIELD || posFits(p.pos[0], slot) || posFits(p.pos[1], slot));
+// 풋살 필드 자리(픽소, 아라, 피보)는 누구나 들어갈 수 있다. 1선호, 2선호가 맞는 사람을 먼저 넣는다
+export const FUT_FIELD = ["픽소", "아라", "피보"];
+export const prefers = (p, slot) => !!p && !!slot && (slot === FIELD || posFits(p.pos[0], slot) || posFits(p.pos[1], slot));
+export const canPlay = (p, slot) => prefers(p, slot) || (!!p && FUT_FIELD.includes(slot));
+// 자리 한 칸의 가치: 1선호면 firstW, 풋살 필드 자리에서 2선호면 그 절반
+const prefW = (p, slot, firstW) => posFits(p.pos[0], slot) ? firstW : FUT_FIELD.includes(slot) && posFits(p.pos[1], slot) ? firstW / 2 : 0;
 
 // 지정을 쿼터별 자리 번호로 바꾼다. 포메이션에 없는 자리, 아직 안 온 쿼터, 같은 자리 수보다 많은 지정은 빠진다
 export function pinRows(players, slots, qn, pins = []) {
@@ -65,7 +70,7 @@ function solveField(ps, slots, qn, open, busy, pre, cost, firstW, rand) {
     for (let t = 1; t <= room.length; t++) F.add(src, i, cost(p, (pre[p.uid] || 0) + t));
     room.forEach(k => {
       F.add(i, pq(i, k), 0);
-      cells.forEach(([ck, si], j) => { if (ck === k && canPlay(p, slots[si])) use.push([p.uid, k, si, F.add(pq(i, k), cell(j), -1e9 - (posFits(p.pos[0], slots[si]) ? firstW : 0) - rand() * 0.01)]); });
+      cells.forEach(([ck, si], j) => { if (ck === k && canPlay(p, slots[si])) use.push([p.uid, k, si, F.add(pq(i, k), cell(j), -1e9 - prefW(p, slots[si], firstW) - rand() * 0.01)]); });
     });
   });
   cells.forEach((_, j) => F.add(cell(j), snk, 0));
@@ -146,8 +151,8 @@ export function planLineup(players, slots, qn, rand = Math.random, pins = []) {
 export function fitOf(players, slots, qn) {
   const r = planLineup(players, slots, qn, () => 0.5);
   const by = {}; players.forEach(p => { by[p.uid] = p; });
-  let first = 0, second = 0; const total = slots.length * qn;
-  Object.values(r.q).forEach(row => Object.entries(row).forEach(([i, u]) => { const p = by[u]; if (!p) return; if (posFits(p.pos[0], slots[i])) first++; else second++; }));
+  let first = 0, second = 0, other = 0; const total = slots.length * qn;
+  Object.values(r.q).forEach(row => Object.entries(row).forEach(([i, u]) => { const p = by[u]; if (!p) return; if (posFits(p.pos[0], slots[i])) first++; else if (prefers(p, slots[i])) second++; else other++; }));
   const pct = n => total ? Math.round(n * 100 / total) : 0;
-  return { first: pct(first), second: pct(second), empty: pct(total - first - second), firstN: first, total };
+  return { first: pct(first), second: pct(second), other: pct(other), empty: pct(total - first - second - other), firstN: first, total };
 }

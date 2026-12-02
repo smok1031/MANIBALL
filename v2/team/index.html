@@ -215,14 +215,14 @@ textarea.inp{height:auto;min-height:120px;padding:8px 12px;line-height:1.7;resiz
 .bar{height:6px;border-radius:3px;background:rgba(18,17,16,.2);display:block;overflow:hidden}
 .bar i{display:block;height:6px;background:var(--ink)}
 /* 투표 카드: 고르면 먹색으로 뒤집히고 기울어짐 */
-.qc{height:58px;border:2px solid var(--ink);border-radius:6px;background:var(--white);font:700 16px 'IBM Plex Sans KR',sans-serif;transition:transform .25s cubic-bezier(.3,1.5,.6,1),box-shadow .25s,background .2s}
+.qc{height:58px;border:2px solid var(--ink);border-radius:6px;background:var(--white);font:700 16px 'IBM Plex Sans KR',sans-serif;transition:transform .36s cubic-bezier(.3,1.6,.5,1),box-shadow .36s cubic-bezier(.3,1.6,.5,1),background .2s}
 .qc .qs{display:none}
-.qc.on{transform:rotate(-6deg) translateY(-4px);box-shadow:var(--sh);background:var(--ink);color:var(--bg)}
+.qc.on{transform:translate(-3px,-3px);box-shadow:3px 3px 0 var(--ink);background:var(--ink);color:var(--bg)}
 /* 고른 카드는 답마다 색: 참석 청록, 늦참 노랑, 불참 먹색(청록 그림자), 대기 옅은 청록. 나머지는 흰 바탕 회색 글씨, 점선은 마감 뒤 못 바꾸는 칸만 */
 .qc.on.yes{background:#14BBC2;color:var(--ink)}
 .qc.on.late{background:#FCD01A;color:var(--ink)}
 .qc.on.wait{background:#B8E9EB;color:var(--ink)}
-.qc.on.no{background:var(--ink);color:var(--bg);box-shadow:4px 4px 0 #14BBC2}
+.qc.on.no{background:var(--ink);color:var(--bg);box-shadow:3px 3px 0 #14BBC2}
 .qc.dim{color:#6B655D}
 .qc.lock{border-style:dashed;background:transparent;color:#6B655D;cursor:default}
 .qband{display:flex;flex-direction:column;gap:6px}.qbt{font-size:12px;font-weight:700}
@@ -507,7 +507,7 @@ html.pc .toast{bottom:40px}
 .btn.dash{border-style:dashed;background:var(--white)}
 .pslot{align-items:flex-start;gap:4px;padding:12px 14px;border-radius:12px}
 .pslot b{font:700 32px/1.1 'Barlow Condensed','IBM Plex Sans KR',sans-serif}
-.pslot.on{background:var(--ink);color:var(--bg);box-shadow:4px 4px 0 var(--ink);transform:rotate(-2deg)}
+.pslot.on{background:var(--ink);color:var(--bg);box-shadow:3px 3px 0 var(--ink);transform:translate(-3px,-3px)}
 .ppick{position:relative;height:48px;font:700 16px 'Barlow Condensed','IBM Plex Sans KR',sans-serif;overflow:visible}
 .ppick .pn{position:absolute;top:-9px;right:-9px;width:20px;height:20px;border-radius:50%;background:var(--ink);color:var(--bg);border:2px solid var(--white);font:700 11px/16px 'Barlow Condensed','IBM Plex Sans KR',sans-serif;font-style:normal;text-align:center;box-sizing:border-box}
 .box.inkbox{background:var(--ink);color:var(--bg)}
