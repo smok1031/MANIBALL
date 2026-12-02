@@ -1684,7 +1684,11 @@ async function boot() {
   }
   const join = (qs.get("join") || "").replace(/[^A-Za-z0-9]/g, "");
   if (join) ls.set("mb-join", join);
-  const { data: { session } } = await sb.auth.getSession();
+  let { data: { session } } = await sb.auth.getSession();
+  // 테스트 사이트: '로그인 없이 체험하기'(?demo&go)를 눌렀는데 카카오 계정으로 로그인돼 있으면 이 기기에서만 로그아웃하고 체험으로 들어간다 (2026-12-02)
+  if (STAGE && qs.has("demo") && qs.has("go") && session && !session.user.is_anonymous) {
+    S.demoSwitch = true; try { await sb.auth.signOut({ scope: "local" }); } catch (e) { console.error(e); } session = null;
+  }
   S.session = session;
   const code = ls.get("mb-join");
   if (!session) {
@@ -1722,7 +1726,7 @@ async function boot() {
   if (isDemo()) return demoEnter(); // 체험 팀이 지워졌으면 새로 만든다
   startCreate();
 }
-sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") { picked.clear(); location.replace(APP); } });
+sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT" && !S.demoSwitch) { picked.clear(); location.replace(APP); } });
 boot();
 
 // 축구: 대표 포메이션 10개 (자리 이름은 아래 GK에서 위 공격 순서). 풋살: 포메이션 없이 몇 명이 뛸지만 고른다 (formOf)
