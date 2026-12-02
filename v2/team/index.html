@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<script src="../maint-config.js?v=099ae33"></script>
-<script src="../maint-gate.js?v=099ae33"></script>
+<script src="../maint-config.js?v=31c4328"></script>
+<script src="../maint-gate.js?v=31c4328"></script>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https: https://qejmxgompznvgnphjhre.supabase.co; connect-src 'self' https://qejmxgompznvgnphjhre.supabase.co wss://qejmxgompznvgnphjhre.supabase.co https://kauth.kakao.com; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -722,10 +722,27 @@ html.pc .pk-row.pk-on{background-color:var(--sec3)}
 .ru-b{clip-path:none;height:auto;min-height:96px;border:0;border-radius:12px;box-shadow:0 1px 0 rgba(18,17,16,.08),0 6px 14px rgba(18,17,16,.14);box-sizing:border-box}
 .ktag{flex:none;font-size:12px;font-weight:700;border:2px solid var(--ink);border-radius:5px;padding:0 6px;background:#FFECEF;color:#6B3440;line-height:1.5}
 .ru-pf,.ru-r,.ru .pt-n{display:none}
+/* 경기장 구역 끌기 (2026-12-02 시안): 끄는 동안 지나는 구역은 청록, 유니폼은 손가락을 따라간다 */
+[data-zone].zhot{background:rgba(20,187,194,.32)!important}
+[data-zone].zhot>span{color:var(--ink)!important}
+[data-zdrag]{touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;transition:left .2s cubic-bezier(.3,1.4,.5,1),top .2s cubic-bezier(.3,1.4,.5,1)}
+[data-zdrag].zdragging{transition:none!important;cursor:grabbing;z-index:6!important;filter:drop-shadow(3px 3px 0 var(--ink))!important}
+[data-zdrag]:focus-visible{outline:3px solid var(--ink);outline-offset:2px;border-radius:8px}
+.pitch .lz{position:absolute;display:none;box-sizing:border-box;border:1.5px dashed rgba(251,247,239,.75);background:rgba(18,17,16,.06);pointer-events:none;z-index:1}
+.pitch .lz>span{position:absolute;left:6px;top:4px;font:700 13px 'Barlow Condensed','IBM Plex Sans KR',sans-serif;letter-spacing:.5px;color:rgba(251,247,239,.95)}
+.pitch.zon .lz{display:block}
+.pitch .lz.zhot{background:rgba(252,208,26,.38)!important}
+.pitch .lz.zhot>span{color:var(--ink)!important}
+.pitch .spot[data-zdrag]{z-index:2}
 /* PC 팀원 (시안): 포지션별 4열 카드 */
-.pcr2[data-p="members"] section{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.pcr2[data-p="members"] section{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+/* 시안: 포지션 무리는 흰 상자 없이 제목 줄 아래 카드만 (카드와 바탕 사이 여백) */
+.pcr2[data-p="members"] section.bcard{border:0;border-radius:0;box-shadow:none;background:transparent;overflow:visible}
+.pcr2[data-p="members"] section.bcard>.bch{grid-column:1 / -1;background:transparent;padding:0 0 8px;margin-bottom:4px;justify-content:flex-start;gap:8px}
 .pcr2[data-p="members"] section>.spread{grid-column:1 / -1;margin-bottom:4px}
 .pcr2[data-p="members"] section>div,.pcr2[data-p="members"] section>button{border:2px solid var(--ink)!important;border-radius:10px;background:var(--white)!important;padding:6px 10px!important;min-height:52px!important;min-width:0}
+.pcr2[data-p="members"] section>div.bcr{padding:0 8px 0 0!important}
+.pcr2[data-p="members"] section>div.bcr[style*="C8E8CD"]{background:#C8E8CD!important}
 .pcr2[data-p="members"] section>div .tag,.pcr2[data-p="members"] section>button .tag{font-size:11px}
 /* PC 현장 출석 (시안): 위에 왔음, 지각, 안 옴, 아직 수 카드 */
 .ckcs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:8px}
@@ -966,7 +983,7 @@ html.pcwide .page{max-width:none}
 .cdw .cdb{background:var(--ink);color:var(--bg)}.cdw .cdbar{background:var(--ink)}
 .cdw.soon .cdb,.cdw.soon .cdbar{background:#F2A7C3;color:var(--ink)}.cdw.soon .cdn{animation:cdpulse 1s ease-in-out infinite}@keyframes cdpulse{50%{opacity:.55}}@media (prefers-reduced-motion:reduce){.cdw.soon .cdn{animation:none}}
 </style>
-  <script type="module" crossorigin src="../../assets/team-yGm3nbjz.js"></script>
+  <script type="module" crossorigin src="../../assets/team-PU_k83nW.js"></script>
   <link rel="modulepreload" crossorigin href="../../assets/modulepreload-polyfill-B5Qt9EMX.js">
 </head>
 <body>
