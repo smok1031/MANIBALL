@@ -149,5 +149,7 @@ export function pcSplit(r, page) {
     right = paneHead({ kind: meta.kind, title: meta.title || rh.title, sub: rh.brand ? "" : rh.sub, right: rh.right, back, backAct: rh.backAct }) + html_(R);
   } else right = `<div class="pce"><div class="empty"><b>왼쪽에서 골라 주세요</b><span>고른 항목이 여기에 자세히 보여요.</span></div></div>`;
   const mark = d ? sp.mark(d).replace(/a\[href(\^?)=/g, "[data-href$1=") : ""; pcMarkSel = mark;
-  return `${head}<div class="pcsplit2"><div class="pcl2" data-p="${esc(sp.list.slice(1) || "home")}">${html_(L)}</div><section class="pcr2" data-p="${esc((d || "").split("/")[1] || "")}" aria-label="자세히">${right}</section></div>`;
+  // 라인업 짜기는 경기장과 출전 쿼터를 나란히 놓도록 목록 없이 넓게 (PC 시안 4-2-6)
+  const wide = /^\/lineup\//.test(d);
+  return `${head}<div class="pcsplit2">${wide ? "" : `<div class="pcl2" data-p="${esc(sp.list.slice(1) || "home")}">${html_(L)}</div>`}<section class="pcr2" data-p="${esc((d || "").split("/")[1] || "")}" aria-label="자세히">${right}</section></div>`;
 }
