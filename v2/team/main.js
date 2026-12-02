@@ -800,7 +800,11 @@ function draftOf(e, side) {
   const key = e.id + side; const d = S.form.ldraft;
   if (d && d.for === key) return d;
   const L = curLineup(e, side); const forms = FORMS[sport()];
-  return (S.form.ldraft = { for: key, fkey: (L && L.fkey) || (sport() === "futsal" ? "" : Object.keys(forms)[0]), pins: JSON.parse(JSON.stringify((L && L.pins) || [])) });
+  const d0 = { for: key, fkey: (L && L.fkey) || (sport() === "futsal" ? "" : Object.keys(forms)[0]), pins: JSON.parse(JSON.stringify((L && L.pins) || [])) };
+  // 센터백을 LCB, RCB로 나누기 전에 CB로 고정한 사람: 지금 포메이션에 CB 자리가 없으면 고정한 순서대로 LCB, RCB로 옮긴다
+  const fl = sport() === "soccer" ? FORMS.soccer[d0.fkey] : null;
+  if (fl && !fl.includes("CB")) { const cbs = fl.filter(x => x === "LCB" || x === "RCB"); const who = [...new Set(d0.pins.filter(x => x.pos === "CB").map(x => x.u))]; d0.pins.forEach(x => { if (x.pos === "CB") x.pos = cbs[Math.min(who.indexOf(x.u), cbs.length - 1)] || x.pos; }); }
+  return (S.form.ldraft = d0);
 }
 // 풋살 "6대6"이면 GK 1명과 필드 5명
 const futsalN = fkey => { const f = futOf(fkey); return f && f.n >= 3 && f.n <= 11 ? f.n : 0; };
