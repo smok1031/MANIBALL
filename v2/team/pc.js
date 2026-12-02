@@ -94,9 +94,9 @@ function pcPage(html) {
 // 자세히 주소(일정 관리, 출석, 라인업 같은 하위 화면 포함)를 열면 왼쪽에 그 챕터 목록을 함께 둔다
 const cssq = v => String(v).replace(/["\\]/g, "\\$&");
 const SPL = [
-  { list: "/", det: /^\/notify$/, def: () => "/notify", sub: "내 사물함", title: "홈",
-    mark: () => "",
-    pane: () => ({ kind: "알림", title: "알림" }) },
+  { list: "/", det: /^\/(notify|posreq)$/, def: () => "/notify", sub: "내 사물함", title: "홈",
+    mark: d => d === "/posreq" ? `a[href="#/posreq"]` : "",
+    pane: (d, h) => d === "/posreq" ? { kind: "내 정보", title: h.title } : { kind: "알림", title: "알림" } },
   { list: "/schedule", det: /^\/(event|manage|check|roster|lineup|merc|scrim|edit)\/.+$|^\/new$/, def: () => { const e = upcoming().find(x => !isCanceled(x)) || upcoming()[0]; return e ? "/event/" + e.id : ""; },
     mark: d => { const e = evOf(d); return e ? `[data-tk="${cssq(e.id)}"]` : ""; },
     right: () => { if (!(isAdmin() && viewMode() === "admin")) return ""; const rd = Object.values(S.events).filter(scrimReady);
