@@ -720,6 +720,12 @@ html.pc .pk-row.pk-on{background-color:var(--sec3)}
 .ru-b{clip-path:none;height:auto;min-height:96px;border:0;border-radius:12px;box-shadow:0 1px 0 rgba(18,17,16,.08),0 6px 14px rgba(18,17,16,.14);box-sizing:border-box}
 .ktag{flex:none;font-size:12px;font-weight:700;border:2px solid var(--ink);border-radius:5px;padding:0 6px;background:#FFECEF;color:#6B3440;line-height:1.5}
 .ru-pf,.ru-r,.ru .pt-n{display:none}
+/* 경기장 구역 끌기 (2026-12-02 시안): 끄는 동안 지나는 구역은 청록, 유니폼은 손가락을 따라간다 */
+[data-zone].zhot{background:rgba(20,187,194,.32)!important}
+[data-zone].zhot>span{color:var(--ink)!important}
+[data-zdrag]{touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;transition:left .2s cubic-bezier(.3,1.4,.5,1),top .2s cubic-bezier(.3,1.4,.5,1)}
+[data-zdrag].zdragging{transition:none!important;cursor:grabbing;z-index:6!important;filter:drop-shadow(3px 3px 0 var(--ink))!important}
+[data-zdrag]:focus-visible{outline:3px solid var(--ink);outline-offset:2px;border-radius:8px}
 /* PC 팀원 (시안): 포지션별 4열 카드 */
 .pcr2[data-p="members"] section{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
 /* 시안: 포지션 무리는 흰 상자 없이 제목 줄 아래 카드만 (카드와 바탕 사이 여백) */

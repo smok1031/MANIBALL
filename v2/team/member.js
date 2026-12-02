@@ -7,6 +7,7 @@ import { pushBusy } from "./push.js";
 import { vChat, vChatRoom, chatEnter, rateBox, rateLeft, evEnd } from "./chat.js";
 import { vMatch, vHire, vSeek, xEnter } from "./xteam.js";
 import { isPC } from "./pc.js";
+import { zoneCourt, ZONES, zoneOf, JERSEY } from "./zone.js";
 
 /* ---------- 공통 계산 ---------- */
 const MU = { season: "", lq: 1, mom: "", gpos: [], tq: {}, anim: null, poll: null, pollWho: "" };
@@ -142,16 +143,30 @@ function mNotify() {
 }
 // 4-1-1 포지션 변경 요청 (운영진은 바로 바꾼다)
 // 포지션 고르기: 경기장 위 자리를 누른다 (시안 B안 2026-12-01). 위가 공격, 아래가 우리 골대. 자리 옆 숫자는 1선호, 2선호
-const POS_PIN = { ST: [50, 10], LW: [17, 21], RW: [83, 21], CAM: [50, 32], CM: [50, 44], CDM: [50, 56], CB: [50, 68], LB: [12, 78], LCB: [36, 80], RCB: [64, 80], RB: [88, 78], GK: [50, 92],
-  "피보": [50, 16], "아라": [50, 40], "픽소": [50, 64], "골레이로": [50, 89] };
+// 구역 방식 (2026-12-02 시안, 피파처럼): 경기장을 포지션 구역으로 나누고, 내 유니폼(1선호 검정, 2선호 흰색)을 끌어 구역 선을 넘기면 포지션이 바뀐다.
+// 구역을 눌러도 고른 칸의 유니폼이 그리로 간다
+const posZones = () => ZONES[sport() === "futsal" ? "futsal" : "soccer"];
+const zoneMid = n => { const fs = sport() === "futsal"; const z = posZones().find(q => q[0] === n) || posZones()[0]; return [(z[1] + z[3]) / 2, Math.min((z[2] + z[4]) / 2 + (fs ? 2 : 3), z[4] - 8.5)]; };
+function posSet(key, name) {
+  const p = myProfile() || {}; const f = S.form; if (f.p1 === undefined) f.p1 = p.pos1 || ""; if (f.p2 === undefined) f.p2 = p.pos2 || "";
+  const o = key === "p1" ? "p2" : "p1"; if (name && f[o] === name) f[o] = f[key] || ""; f[key] = name; f.slot = key === "p1" ? 1 : 2; render();
+}
+zoneCourt("pos", {
+  zoneAt: (x, y) => zoneOf(posZones(), x, y),
+  drop: (k, x, y) => { if (x == null) return render(); posSet(k, zoneOf(posZones(), x, y)); },
+  tap: k => { S.form.slot = k === "p1" ? 1 : 2; render(); },
+  live: (el, k, lbl) => { const t = el.querySelector(".zjl"); if (t) t.textContent = lbl; },
+});
 function posCourt(pos, v1, v2, slot) {
-  const fs = pos.length < 6; const lbl = (t, at) => `<span aria-hidden="true" style="position:absolute;left:14px;${at}:10px;font:700 11px 'Barlow Condensed','IBM Plex Sans KR',sans-serif;letter-spacing:1px;color:rgba(18,17,16,.55)">${t}</span>`;
+  const lbl = (t, at) => `<span aria-hidden="true" style="position:absolute;right:14px;${at}:10px;z-index:1;pointer-events:none;font:700 11px 'Barlow Condensed','IBM Plex Sans KR',sans-serif;letter-spacing:1px;color:rgba(18,17,16,.55)">${t}</span>`;
   const stripes = Array.from({ length: 9 }, (_, i) => `<rect x="0" y="${i * 54}" width="342" height="27"/>`).join("");
-  const chip = x => { const n = v1 === x ? 1 : v2 === x ? 2 : 0; const on = (slot === 1 ? v1 : v2) === x; const [l, t] = POS_PIN[x] || [50, 50];
-    return `<button type="button" data-act="mPosPick" data-v="${esc(x)}" aria-pressed="${on}" aria-label="${esc(x)}${n ? ", " + n + "선호" : ""}" style="position:absolute;left:${l}%;top:${t}%;transform:translate(-50%,-50%);z-index:1;height:40px;min-width:${fs ? 84 : 62}px;padding:0 10px;box-sizing:border-box;border:2px solid ${C.ink};border-radius:8px;font:700 17px 'Barlow Condensed','IBM Plex Sans KR',sans-serif;background:${n === 1 ? C.ink : n === 2 ? C.white : C.bg};color:${n === 1 ? C.bg : C.ink};${n === 2 ? `box-shadow:3px 3px 0 ${C.ink}` : ""}"><span>${esc(x)}</span>${n ? `<span aria-hidden="true" style="position:absolute;top:-9px;right:-9px;width:22px;height:22px;border-radius:50%;box-sizing:border-box;border:2px solid ${C.bg};background:${C.ink};color:${C.bg};font:700 12px 'Barlow Condensed','IBM Plex Sans KR',sans-serif;display:flex;align-items:center;justify-content:center">${n}</span>` : ""}</button>`; };
-  return `<div style="position:relative;height:430px;${isPC() ? "max-width:440px;" : ""}border:2px solid ${C.ink};border-radius:12px;overflow:hidden;background:#CDDFFF;box-shadow:4px 4px 0 ${C.ink}" role="group" aria-label="경기장 자리, 위가 공격">
+  const zones = posZones().map(([n, l, t, r, b]) => { const h1 = v1 === n, h2 = v2 === n;
+    return `<button type="button" data-act="mPosZone" data-v="${esc(n)}" data-zone="${esc(n)}" aria-label="${esc(n)} 구역${h1 ? ", 1선호" : h2 ? ", 2선호" : ""}" style="position:absolute;left:${l}%;top:${t}%;width:${r - l}%;height:${b - t}%;box-sizing:border-box;margin:0;padding:0;border:1.5px dashed rgba(18,17,16,.3);display:flex;align-items:flex-start;justify-content:flex-start;cursor:pointer;font-family:inherit;transition:background .15s;background:${h1 ? "rgba(18,17,16,.10)" : h2 ? "rgba(255,255,255,.45)" : "transparent"}"><span style="margin:4px 6px;font:700 12px 'Barlow Condensed','IBM Plex Sans KR',sans-serif;letter-spacing:.5px;color:rgba(18,17,16,.5)">${esc(n)}</span></button>`; }).join("");
+  const jer = k => { const v = k === "p1" ? v1 : v2; if (!v) return ""; const one = k === "p1"; const [x, y] = zoneMid(v); const sel = (one ? 1 : 2) === slot;
+    return `<span role="button" tabindex="0" data-zdrag="${k}" aria-label="${one ? "1선호" : "2선호"} ${esc(v)}, 끌어서 다른 구역으로 옮겨요" style="position:absolute;left:${x}%;top:${y}%;transform:translate(-50%,-50%);z-index:${sel ? 4 : 3};display:flex;flex-direction:column;align-items:center;${sel ? `filter:drop-shadow(3px 3px 0 ${C.ink})` : ""}">${JERSEY(one ? C.ink : C.white, esc(v), C.ink, one ? C.bg : C.ink)}<span style="margin-top:-4px;height:20px;box-sizing:border-box;padding:0 6px;border:2px solid ${C.ink};border-radius:10px;font:700 11px 'IBM Plex Sans KR',sans-serif;line-height:16px;white-space:nowrap;pointer-events:none;background:${one ? C.ink : C.white};color:${one ? C.bg : C.ink}">${one ? "1선호" : "2선호"}</span></span>`; };
+  return `<div data-zcourt="pos" style="position:relative;height:430px;${isPC() ? "max-width:440px;" : ""}border:2px solid ${C.ink};border-radius:12px;overflow:hidden;background:#CDDFFF;box-shadow:4px 4px 0 ${C.ink}" role="group" aria-label="경기장 포지션 구역, 위가 공격">
     <svg aria-hidden="true" viewBox="0 0 342 430" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;display:block"><g fill="rgba(18,17,16,0.035)">${stripes}</g><g fill="none" stroke="rgba(18,17,16,0.22)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="12" y="12" width="318" height="406" rx="2"/><path d="M12 215 H330"/><circle cx="171" cy="215" r="40"/><path d="M91 12 V72 H251 V12"/><path d="M136 12 V34 H206 V12"/><path d="M143 72 A34 34 0 0 0 199 72"/><path d="M91 418 V358 H251 V418"/><path d="M136 418 V396 H206 V418"/><path d="M143 358 A34 34 0 0 1 199 358"/></g><g fill="rgba(18,17,16,0.22)"><circle cx="171" cy="215" r="2.4"/><circle cx="171" cy="54" r="2.2"/><circle cx="171" cy="376" r="2.2"/></g></svg>
-    ${isPC() ? lbl("공격", "top") + lbl("우리 골대", "bottom") : ""}${pos.map(chip).join("")}</div>`;
+    ${isPC() ? lbl("공격", "top") + lbl("우리 골대", "bottom") : ""}${zones}${jer("p2")}${jer("p1")}</div>`;
 }
 function mPosReq() {
   const p = myProfile() || {}; const adm = isAdmin() && viewMode() === "admin";
@@ -160,7 +175,7 @@ function mPosReq() {
   const pos = POS[sport()];
   const slotBtn = (k, label, val) => `<button type="button" class="box pslot${k === 1 ? " p1" : ""}${slot === k ? " on" : ""}" data-act="mPosSlot" data-k="${k}" aria-pressed="${slot === k}"><span style="font-size:12px;font-weight:700">${label}</span><b class="bc">${esc(val || "없음")}</b></button>`;
   return `${hd(adm ? "내 포지션 바꾸기" : "포지션 변경 요청", "#/", adm ? { sub: "운영진은 요청 없이 바로 저장돼요" } : {})}<div class="body">
-    <span style="font-size:14px;line-height:1.6">지금은 1선호 <b>${esc(p.pos1 || "미정")}</b>, 2선호 <b>${esc(p.pos2 || "없음")}</b>예요.<br>${adm ? "바꿀 칸을 고르고 경기장에서 자리를 눌러요." : "바꿀 칸을 고르고 경기장에서 자리를 눌러요. 운영진이 확인하면 바뀌어요."}</span>
+    <span style="font-size:14px;line-height:1.6">지금은 1선호 <b>${esc(p.pos1 || "미정")}</b>, 2선호 <b>${esc(p.pos2 || "없음")}</b>예요.<br>${adm ? "내 유니폼을 끌어 다른 구역으로 옮기거나 구역을 눌러요. 구역 선을 넘기면 포지션이 바뀌어요." : "내 유니폼을 끌어 다른 구역으로 옮기거나 구역을 눌러요. 구역 선을 넘기면 포지션이 바뀌고, 운영진이 확인하면 저장돼요."}</span>
     <div class="grid2" style="gap:12px;padding:4px 4px;${isPC() ? "grid-template-columns:repeat(2,136px)" : ""}">${slotBtn(1, "1선호", v1)}${slotBtn(2, "2선호", v2)}</div>
     ${posCourt(pos, v1, v2, slot)}
     ${slot === 2 ? `<button class="lnk" data-act="mPosPick" data-v="" style="align-self:flex-start">2선호 비우기</button>` : ""}
@@ -762,6 +777,7 @@ export const MACT = {
   mMomSend: async t => { const e = S.events[t.dataset.eid]; if (!e || !MU.mom) return; t.disabled = true; try { await patchDoc("uvote", S.uid, { mom: { [e.id]: MU.mom } }); MU.momFor = ""; MU.mom = ""; render(); toast("MOM 투표를 냈어요"); } catch (err) { t.disabled = false; fail(err); } },
   mCopyAcc: async () => { const b = S.settings.bank || {}; try { await navigator.clipboard.writeText(b.account || ""); toast("계좌를 복사했어요"); } catch (err) { toast("계좌번호를 길게 눌러 복사해 주세요"); } },
   mPosSlot: t => { S.form.slot = Number(t.dataset.k); render(); },
+  mPosZone: t => posSet(S.form.slot === 2 ? "p2" : "p1", t.dataset.v),
   mPosPick: t => {
     const p = myProfile() || {}; const f = S.form; if (f.p1 === undefined) f.p1 = p.pos1 || ""; if (f.p2 === undefined) f.p2 = p.pos2 || "";
     const v = t.dataset.v; const k = f.slot === 2 ? "p2" : "p1", o = k === "p1" ? "p2" : "p1";
