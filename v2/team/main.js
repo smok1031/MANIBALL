@@ -1169,9 +1169,35 @@ export function askCard(a, inSheet) {
   const tk = `<div class="asktk"><span class="l"><b>${md(e.date)} ${wd(e.date)} ${esc(evName(e))}</b><span>${esc(e.time || "")}${e.end ? " ~ " + esc(e.end) : ""}, ${esc(e.place || "장소 미정")}</span><span class="n">앞사람이 불참으로 바꿔서 자리가 났어요</span></span><span class="st"><b>${md(e.date)}</b><span>${wd(e.date)}</span></span></div>`;
   const txt = race ? "경기 1시간 전이라 대기자 모두에게 한꺼번에 물어요. 먼저 '갈게요'를 누른 사람이 참석이 되고 그 경기 대화방에 들어가요. 못 가요를 눌러도 벌금은 없어요."
     : `갈게요를 누르면 바로 참석이 되고 그 경기 대화방에 들어가요. ${until.slice(-5)}까지 답하지 않으면 다음 대기자에게 넘어가요. 못 가요를 눌러도 벌금은 없어요.`;
-  return `<div class="askp${inSheet ? "" : " card"}"><div class="spread"><span class="tag ink">대기 ${askRank(e)}번</span><b class="bc" style="font-size:20px">${esc(askUntil(a))}</b></div><h3 class="bh">자리가 났어요,<br>올 수 있나요?</h3>${tk}<span class="t">${txt}</span>${inSheet ? `<span class="rule">답 기한은 경기까지 남은 시간에 따라 달라요. 하루보다 전이면 12시간, 하루 안쪽이면 4시간(경기 2시간 전까지), 4시간 안쪽이면 1시간이에요. 1시간 전부터는 대기자 모두에게 한꺼번에 물어요.</span>` : ""}<div class="grid12"><button class="btn" data-act="askAns" data-eid="${esc(e.id)}" data-v="no">못 가요</button><button class="btn ink" data-act="askAns" data-eid="${esc(e.id)}" data-v="yes">갈게요, 참석할게요</button></div>${inSheet ? `<button type="button" class="lnk" data-act="askLater" style="align-self:center">나중에 답할게요 (홈 위에 계속 보여요)</button>` : ""}</div>`;
+  return `<div class="askp${inSheet ? "" : " card"}"><div class="spread"><span class="tag ink">대기 ${askRank(e)}번</span><b class="bc" style="font-size:20px">${esc(askUntil(a))}</b></div><h3 class="bh">자리가 났어요,<br>올 수 있나요?</h3>${tk}<span class="t">${txt}</span>${inSheet ? askTimer(a) : ""}${inSheet && isPC() ? `<span class="rule">답 기한은 경기까지 남은 시간에 따라 달라요. 하루보다 전이면 12시간, 하루 안쪽이면 4시간(경기 2시간 전까지), 4시간 안쪽이면 1시간이에요. 1시간 전부터는 대기자 모두에게 한꺼번에 물어요.</span>` : ""}<div class="grid12"><button class="btn" data-act="askAns" data-eid="${esc(e.id)}" data-v="no">못 가요</button><button class="btn ink" data-act="askAns" data-eid="${esc(e.id)}" data-v="yes">갈게요, 참석할게요</button></div>${inSheet ? `<button type="button" class="lnk" data-act="askLater" style="align-self:center">나중에 답할게요 (홈 위에 계속 보여요)</button>` : ""}</div>`;
 }
-function askSheet(a) { $("#layer").innerHTML = `<div class="scrim"><div class="sheet askw" role="alertdialog" aria-modal="true" aria-label="자리가 났어요">${askCard(a, true)}</div></div>`; }
+function askSheet(a) { $("#layer").innerHTML = `<div class="scrim askc"><div class="sheet askw" role="alertdialog" aria-modal="true" aria-label="자리가 났어요">${askCard(a, true)}</div></div>`; askTick(a); }
+// 남은 시간 (시안 B안 2026-12-01): 흰 판에 검은 숫자 칸. 자리를 물어본 때부터 답 기한까지 1초마다 줄어든다. 10분 안 남으면 분홍으로 깜빡
+const CD_PINK = "#F2A7C3";
+function askLeft(a) {
+  const e = a.e; const until = Date.parse(a.v.ask.until); const at = Date.parse(a.v.ask.at || "") || until - 3600e3; const rest = Math.max(0, until - Date.now());
+  const lft = evStart(e).getTime() - at; const H = 3600e3;
+  const rule = a.v.ask.race || lft <= H ? "경기 1시간 전이라 대기자 모두에게 물었어요. 먼저 누른 사람이 들어가요" : lft > 24 * H ? "경기 하루보다 전에 자리가 나서 12시간 안에 답하면 돼요" : lft > 4 * H ? "경기 하루 전부터 4시간 전 사이라 4시간 안에 답해요. (경기 2시간 전까지)" : "경기 4시간 전부터 1시간 전 사이라 1시간 안에 답해요";
+  const p2 = n => String(n).padStart(2, "0");
+  return { rest, pct: Math.max(0, Math.min(100, rest / Math.max(1, until - at) * 100)), h: p2(Math.floor(rest / H)), m: p2(Math.floor(rest % H / 60e3)), s: p2(Math.floor(rest % 60e3 / 1000)), soon: rest > 0 && rest < 600e3, rule };
+}
+function askTimer(a) {
+  const c = askLeft(a); const box = `min-width:58px;height:52px;box-sizing:border-box;padding:0 6px;border:2px solid ${C.ink};border-radius:8px;display:flex;align-items:center;justify-content:center;font:700 38px 'Barlow Condensed','IBM Plex Sans KR',sans-serif;line-height:1;font-variant-numeric:tabular-nums`;
+  const cell = (k, v, l) => `<span style="display:flex;flex-direction:column;align-items:center;gap:3px"><b class="cdb" data-cd="${k}" style="${box}">${v}</b><span style="font-size:10px;color:${C.sub}">${l}</span></span>`;
+  const colon = `<b aria-hidden="true" style="font:700 34px 'Barlow Condensed',sans-serif;line-height:52px">:</b>`;
+  return `<div role="timer" aria-live="off" aria-label="${a.v.ask.race ? "경기 시작까지" : "답할 수 있는 시간"} ${Number(c.h)}시간 ${Number(c.m)}분" class="cdw${c.soon ? " soon" : ""}" style="display:flex;flex-direction:column;gap:10px;padding:12px 14px;border:2px solid ${C.ink};border-radius:12px;background:${C.white};color:${C.ink};box-shadow:3px 3px 0 ${C.ink}">
+    <span style="display:flex;align-items:center;gap:6px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="${C.ink}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg><b style="font-size:13px">${a.v.ask.race ? "경기 시작까지" : "답할 수 있는 시간"}</b><span style="margin-left:auto;font:700 14px 'Barlow Condensed','IBM Plex Sans KR',sans-serif;color:${C.sub}">${esc(askUntil(a))}</span></span>
+    <span class="cdn" style="display:flex;align-items:flex-start;justify-content:center;gap:6px">${cell("h", c.h, "시간")}${colon}${cell("m", c.m, "분")}${colon}${cell("s", c.s, "초")}</span>
+    <span aria-hidden="true" style="height:10px;border:2px solid ${C.ink};border-radius:6px;background:${C.bg};overflow:hidden"><span class="cdbar" style="display:block;height:100%;width:${c.pct.toFixed(2)}%"></span></span>
+    <span style="font-size:11px;line-height:1.5;color:${C.sub};text-align:center">${esc(c.rule)}</span></div>`;
+}
+let askT = 0;
+function askTick(a) {
+  clearInterval(askT);
+  askT = setInterval(() => { const w = document.querySelector("#layer .cdw"); if (!w) { clearInterval(askT); return; }
+    const c = askLeft(a); w.querySelectorAll("[data-cd]").forEach(b => { b.textContent = c[b.dataset.cd]; }); const bar = w.querySelector(".cdbar"); if (bar) bar.style.width = c.pct.toFixed(2) + "%";
+    w.classList.toggle("soon", c.soon); if (c.rest <= 0) { clearInterval(askT); closeSheet(); render(); } }, 1000);
+}
 export { myAsk };
 const ACT5 = {
   askLater: () => { const a = myAsk(); if (a) ss.set("mb-ask-later", a.key); closeSheet(); render(); },

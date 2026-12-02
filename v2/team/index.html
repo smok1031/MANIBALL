@@ -461,6 +461,7 @@ html.pc .toast{bottom:40px}
 .dlbox.bad{border-color:#B3261E}
 .dlbox.bad .note{color:#B3261E;font-weight:700}
 .sheet.askw{background:var(--yel);padding:20px 20px calc(20px + env(safe-area-inset-bottom))}
+.scrim.askc{align-items:center;padding:16px;box-sizing:border-box}.scrim.askc .sheet.askw::before{display:none}.scrim.askc .sheet.askw{border:2px solid var(--ink);border-radius:16px;box-shadow:4px 4px 0 var(--ink);padding:20px;animation:askpop .32s cubic-bezier(.3,1.4,.5,1) both}@keyframes askpop{from{transform:scale(.92);opacity:0}to{transform:none;opacity:1}}@media (prefers-reduced-motion:reduce){.scrim.askc .sheet.askw{animation:none}}
 .askp{display:flex;flex-direction:column;gap:14px}
 .askp.card{border:2px solid var(--ink);border-radius:14px;background:var(--yel);box-shadow:4px 4px 0 var(--ink);padding:16px}
 .askp h3{margin:0;font-size:26px;line-height:1.25;font-weight:400}
@@ -960,6 +961,8 @@ html.pcwide .page{max-width:none}
 .xmine{display:flex;flex-direction:column;gap:6px;padding:14px 16px;border:2px solid var(--ink);border-radius:12px;background:var(--sec3)}
 .xmine .big{font-size:18px;font-weight:700}
 .xmine .note{font-size:12px}
+.cdw .cdb{background:var(--ink);color:var(--bg)}.cdw .cdbar{background:var(--ink)}
+.cdw.soon .cdb,.cdw.soon .cdbar{background:#F2A7C3;color:var(--ink)}.cdw.soon .cdn{animation:cdpulse 1s ease-in-out infinite}@keyframes cdpulse{50%{opacity:.55}}@media (prefers-reduced-motion:reduce){.cdw.soon .cdn{animation:none}}
 </style>
 </head>
 <body>
