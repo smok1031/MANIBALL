@@ -7,7 +7,7 @@ import { planLineup, canPlay, prefers, FIELD, isKeeper, fitOf } from "./lineup-c
 import { adminRoute, adminForm, AACT, eventFormInit, remindLeft, remindSheet, playerSheet, rosterSheet } from "./admin.js";
 import { hd as uiHd, navBar, C, IC, teamLogo, setSec } from "./ui.js";
 import { pushInit, pushToggle, pushDetach, pushGateOn, vPushGate, pushGateCheck, pushGateOut, pushGateCopy, pushGateInstall } from "./push.js";
-import { chatLoad, chatOnChange, CHACT } from "./chat.js";
+import { chatLoad, chatOnChange, CHACT, evEnd } from "./chat.js";
 import { isPC, onPCChange, pcShell, pcSplit, pcMarkSel } from "./pc.js";
 import { XACT } from "./xteam.js";
 
@@ -696,9 +696,13 @@ const evName = e => e.type === "scrim" ? "내전" : e.type === "match" ? (e.oppo
 const duesKey = ref => (feeMode() === "per_game" ? "e-" : "m-") + ref;
 const paidOf = (key, u) => (D("dues")[key] || {})[u] === "paid";
 const finesOf = u => Object.entries(D("fines")).map(([id, f]) => ({ id, ...f })).filter(f => f.uid === u).sort((a, b) => String(b.date).localeCompare(String(a.date)));
-const momDeadline = e => new Date(new Date(e.date + "T12:00:00+09:00").getTime() + 864e5);
-const momOpen = e => isPlay(e) && started(e) && !!e.score && Date.now() < momDeadline(e).getTime();
+// MOM 투표 (2026-12-01 정함): 경기가 끝나는 시각에 저절로 열리고, 다음 날 23:59에 마감. 그동안 팀원에게는 점수와 골 기록을 가린다
+const momDeadline = e => new Date(new Date(e.date + "T00:00:00+09:00").getTime() + 2 * 864e5);
+const momOpen = e => isPlay(e) && !isCanceled(e) && Date.now() >= evEnd(e).getTime() && Date.now() < momDeadline(e).getTime();
 const momClosed = e => isPlay(e) && Date.now() >= momDeadline(e).getTime();
+const momDlText = e => hmK(momDeadline(e).getTime() - 60e3);
+// 팀원 화면에서 점수와 골 기록을 가리는 동안 (운영진 화면은 미리 보고 고칠 수 있다)
+const recHidden = e => isPlay(e) && Date.now() < momDeadline(e).getTime() && !(isAdmin() && viewMode() === "admin");
 // 출석률: 실제로 열린 경기(시작, 취소 아님)에 현장 출석을 받았고, 그 자리에서 왔음 또는 지각으로 체크된 경우만 센다. 투표만으로는 세지 않는다.
 const checkTaken = e => !!e.checkDone || Object.entries(e.check || {}).some(([k, v]) => !k.startsWith("g:") && (v === "in" || v === "late" || v === "absent"));
 const held = e => started(e) && !isCanceled(e) && checkTaken(e);
@@ -1647,4 +1651,4 @@ function vRest(id) {
 
 // member.js와 admin.js가 같이 쓰는 것
 onPCChange(() => render());
-export { jLabel, FUT_FM, futOf, futDef, futDesc, MBRAND, held, attended, checkTaken, KITS, isKit, kitHex, onKit, teamKit, kitClash, recKitFor, kitSideOf, gkKitOf, JPATH, jerseyIcon, kitPicker, PICK, fitOf, isCanceled, isDemo, maintLocked, scheduleRender, backHref, delDoc, FUTSAL_N, loadReqs, ls, APP, route, viewMode, fineAt, fineNow, fineText, lateCancel, spotXY, delSheet, curLineup, lineupPlayers, draftOf, formOf, autoLineup, FORMS, FORM_DESC, applyFix, qText, rowsOf, loadTeam, enter, showTeams, inviteUrl, policyFromForm as polFromForm, posFix, profileOf, refreshTally, hmK, promotedAt, ampm, closeAt, voteTimeOf, voteDaysOf, $, D, KIT, LOGO, POS, QN, ROLE, S, UI, att, cameTo, canKick, closeSheet, closeText, confirmBox, dotDate, esc, evName, evStart, eventCard, fail, feeMode, finesOf, guestReqs, guestsOf, ini, isAdmin, isPlay, jersey, joinedOf, lateRow, mLabel, md, momClosed, momDeadline, momOpen, momWinners, monthsList, myProfile, myUv, myVote, nameOf, nav, noticeCard, noticesList, paidOf, parseRoster, past, patchDoc, people, qs, refreshMembers, remindInfo, render, ruleAmt, ruleKind, sb, scrimReady, setDoc, setView, sheet, sport, started, syncMyDues, toast, todayStr, top, uid36, unclaimed, upcoming, voteRow, voteState, wd, won, ym };
+export { momDlText, recHidden, jLabel, FUT_FM, futOf, futDef, futDesc, MBRAND, held, attended, checkTaken, KITS, isKit, kitHex, onKit, teamKit, kitClash, recKitFor, kitSideOf, gkKitOf, JPATH, jerseyIcon, kitPicker, PICK, fitOf, isCanceled, isDemo, maintLocked, scheduleRender, backHref, delDoc, FUTSAL_N, loadReqs, ls, APP, route, viewMode, fineAt, fineNow, fineText, lateCancel, spotXY, delSheet, curLineup, lineupPlayers, draftOf, formOf, autoLineup, FORMS, FORM_DESC, applyFix, qText, rowsOf, loadTeam, enter, showTeams, inviteUrl, policyFromForm as polFromForm, posFix, profileOf, refreshTally, hmK, promotedAt, ampm, closeAt, voteTimeOf, voteDaysOf, $, D, KIT, LOGO, POS, QN, ROLE, S, UI, att, cameTo, canKick, closeSheet, closeText, confirmBox, dotDate, esc, evName, evStart, eventCard, fail, feeMode, finesOf, guestReqs, guestsOf, ini, isAdmin, isPlay, jersey, joinedOf, lateRow, mLabel, md, momClosed, momDeadline, momOpen, momWinners, monthsList, myProfile, myUv, myVote, nameOf, nav, noticeCard, noticesList, paidOf, parseRoster, past, patchDoc, people, qs, refreshMembers, remindInfo, render, ruleAmt, ruleKind, sb, scrimReady, setDoc, setView, sheet, sport, started, syncMyDues, toast, todayStr, top, uid36, unclaimed, upcoming, voteRow, voteState, wd, won, ym };

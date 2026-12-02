@@ -349,7 +349,7 @@ function aResult(id) {
     <span>${ok ? `<span class="tag green">점수와 골 기록이 맞아요</span>` : `<span class="tag orange">골 기록 ${goals.length}개, 점수 ${need}골</span>`}</span>
     ${goals.length ? `<table class="ptbl"><thead><tr><th style="width:88px">순서</th><th>골</th><th>도움</th>${scrim ? "<th style=\"width:150px\">팀</th>" : ""}<th style="width:64px"></th></tr></thead><tbody>${goals.map((g, i) => `<tr><td><b>${i + 1}번째 골</b></td><td>${sel("g" + i, opts, g.uid || "", `data-goal="${i}" data-gf="uid" aria-label="${i + 1}번째 골 넣은 사람"`)}</td><td>${sel("a" + i, aopts, g.assist || "", `data-goal="${i}" data-gf="assist" aria-label="${i + 1}번째 골 도움"`)}</td>${scrim ? `<td><span class="row" style="gap:4px">${["A", "B"].map(s2 => `<button type="button" class="chip${g.side === s2 ? " on" : ""}" data-act="aGoalSide" data-i="${i}" data-v="${s2}">${s2}팀</button>`).join("")}</span></td>` : ""}<td><button type="button" class="btn sm" data-act="aGoalDel" data-i="${i}">빼기</button></td></tr>`).join("")}</tbody></table>` : ""}
     <button type="button" data-act="aGoalAdd" style="align-self:flex-start;height:40px;padding:0 16px;border:2px dashed ${C.ink};border-radius:10px;background:transparent;font-weight:700">골 더하기</button>
-    <span class="note">고를 수 있는 사람은 이날 온 사람이에요. 상대 골은 최종 점수로만 적어요. 저장하면 이날 온 사람에게 MOM 투표가 열려요.</span>
+    <span class="note">고를 수 있는 사람은 이날 온 사람이에요. 상대 골은 최종 점수로만 적어요. MOM 투표는 경기가 끝나는 시각에 저절로 열려요. 팀원에게는 MOM 투표가 끝날 때까지 점수와 골 기록이 가려져요.</span>
   </div><div class="cta" style="display:flex;justify-content:flex-end;gap:8px"><a class="btn" href="#/game/${esc(e.id)}">닫기</a><button class="btn o" data-act="aSaveResult" data-eid="${esc(e.id)}">저장하기</button></div>`;
   }
   return `${hd("결과 입력", back("#/game/" + id), { sub: `${md(e.date)} ${wd(e.date)} ${vsText(e)}` })}<div class="body" style="gap:16px">
@@ -361,7 +361,7 @@ function aResult(id) {
         <div class="grid2"><label class="fld"><span style="font-size:12px;font-weight:700">골</span>${sel("g" + i, opts, g.uid || "", `data-goal="${i}" data-gf="uid"`)}</label><label class="fld"><span style="font-size:12px;font-weight:700">도움</span>${sel("a" + i, aopts, g.assist || "", `data-goal="${i}" data-gf="assist"`)}</label></div>
         ${scrim ? `<div class="grid2">${["A", "B"].map(s => `<button type="button" class="chip${g.side === s ? " on" : ""}" data-act="aGoalSide" data-i="${i}" data-v="${s}">${s}팀 골</button>`).join("")}</div>` : ""}</div>`).join("")}
       <button type="button" data-act="aGoalAdd" style="height:48px;border:2px dashed ${C.ink};border-radius:12px;background:transparent;font-weight:700">골 더하기</button>
-      <span class="note">저장하면 이날 온 사람에게 MOM 투표가 열려요. 투표는 다음 날 12시에 마감돼요.</span></section>
+      <span class="note">MOM 투표는 경기가 끝나는 시각에 열리고 다음 날 23:59에 마감돼요. 그때 점수, 골 기록, MOM이 팀원에게 함께 공개돼요.</span></section>
   </div><div class="cta"><button class="btn o block" data-act="aSaveResult" data-eid="${esc(e.id)}">저장하기</button></div>`;
 }
 
@@ -923,7 +923,7 @@ export const AACT = {
   aSaveResult: async t => {
     const e = S.events[t.dataset.eid]; if (!e) return; const f = S.form; t.disabled = true;
     const goals = (f.goals || []).map(g => ({ uid: g.uid || "", assist: g.assist && g.assist !== g.uid ? g.assist : "", ...(e.type === "scrim" ? { side: g.side || "" } : {}) }));
-    try { await setDoc("events", e.id, { ...e, score: { us: Number(f.us) || 0, them: Number(f.them) || 0 }, scoredAt: e.scoredAt || new Date().toISOString(), goals }); await syncMyDues(); toast(e.scoredAt ? "고쳤어요" : "저장했어요. MOM 투표가 열렸어요"); location.hash = "#/game/" + e.id; } catch (err) { t.disabled = false; fail(err); }
+    try { await setDoc("events", e.id, { ...e, score: { us: Number(f.us) || 0, them: Number(f.them) || 0 }, scoredAt: e.scoredAt || new Date().toISOString(), goals }); await syncMyDues(); toast(e.scoredAt ? "고쳤어요" : "저장했어요. 팀원에게는 MOM 투표가 끝나면 공개돼요"); location.hash = "#/game/" + e.id; } catch (err) { t.disabled = false; fail(err); }
   },
   aOppKit: t => { S.form.oppKit = S.form.oppKit === t.dataset.v ? "" : t.dataset.v; S.form.kit = ""; render(); },
   aOppTbd: () => { S.form.oppTbd = !S.form.oppTbd; if (S.form.oppTbd) S.form.opponent = ""; render(); },

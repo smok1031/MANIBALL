@@ -2,7 +2,7 @@
 // 글 쓰기와 가리기는 서버 함수(chat_send, chat_hide)로만 한다. 욕설은 서버가 그 단어만 *** 로 가려 저장하고,
 // 가린 글이 있으면 운영진에게 휴대폰 알림이 간다. 취소된 방은 읽기만 하고, 경기 방은 경기 끝나고 2시간 뒤 사라진다(서버도 그때 닫는다).
 // 사진은 비공개 저장소(mb-chat)에 올리고 글에 붙인다. 알림은 방마다 켜고 끈다(켜면 나를 부른 글만).
-import { S, sb, esc, render, toast, fail, ls, isAdmin, viewMode, isCanceled, md, wd, evName, evStart, isPlay, maintLocked, todayStr, att, confirmBox, closeAt, hmK, myUv, patchDoc, noticesList, momDeadline, cameTo } from "./main.js";
+import { recHidden, S, sb, esc, render, toast, fail, ls, isAdmin, viewMode, isCanceled, md, wd, evName, evStart, isPlay, maintLocked, todayStr, att, confirmBox, closeAt, hmK, myUv, patchDoc, noticesList, momDeadline, cameTo } from "./main.js";
 import { hd, hdTab, empty, initial, navBar } from "./ui.js";
 import { isPC } from "./pc.js";
 
@@ -223,7 +223,7 @@ export function vChatRoom(id) {
   if (!d) return `${hd("대화", "#/chat")}<div class="body">${goneEmpty(id)}</div>`;
   return roomInner(d, false) + sheets(d);
 }
-const resultText = e => { const sc = e.score || {}; if (sc.us == null || sc.them == null || e.type === "training") return ""; const a = Number(sc.us), b = Number(sc.them); return e.type === "scrim" ? `A팀 ${a} : ${b} B팀` : `${a} : ${b} ${a > b ? "승" : a < b ? "패" : "무"}`; };
+const resultText = e => { const sc = e.score || {}; if (sc.us == null || sc.them == null || e.type === "training" || recHidden(e)) return ""; /* MOM 투표 중에는 팀원에게 점수를 가린다 */ const a = Number(sc.us), b = Number(sc.them); return e.type === "scrim" ? `A팀 ${a} : ${b} B팀` : `${a} : ${b} ${a > b ? "승" : a < b ? "패" : "무"}`; };
 const cameN = e => { const c = Object.values(e.check || {}).filter(v => v === "in" || v === "late").length; return c || S.members.filter(m => cameTo(e, m.user_id)).length; };
 const mercN = e => Object.values(e.guests || {}).filter(g => g && g.inCap).length;
 // 방 내용 (휴대폰은 화면 전체, PC는 오른쪽 칸)
