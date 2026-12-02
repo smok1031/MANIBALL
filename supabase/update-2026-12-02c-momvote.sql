@@ -70,12 +70,10 @@ begin
   -- 3-2. 집계 (recount_tally): MOM 표는 mvote에서 센다 (옮기기 전 uvote에 남은 것도 같이)
   d := pg_get_functiondef('public.recount_tally(uuid)'::regprocedure);
   if position('''mvote''' in d) = 0 then
-    a := 'where d.team_id = t and d.coll = ''uvote'' and coalesce(x.v, '''') <> ''''
-       and exists (select 1 from public.docs e where e.team_id = t and e.coll = ''events'' and e.id = x.k)';
-    n := (length(d) - length(replace(d, a, ''))) / length(a);
-    if n <> 1 then raise exception 'recount_tally MOM 줄이 % 곳이에요', n; end if;
-    d := replace(d, a, 'where d.team_id = t and d.coll in (''uvote'', ''mvote'') and coalesce(x.v, '''') <> ''''
-       and exists (select 1 from public.docs e where e.team_id = t and e.coll = ''events'' and e.id = x.k)');
+    -- MOM 줄은 함수 안에서 처음 나오는 uvote 조건이다 (그다음은 설문, 읽음). 들여쓰기가 달라도 되게 첫 번째만 바꾼다
+    a := 'd.coll = ''uvote'' and coalesce(x.v, '''') <> ''''';
+    if position(a in d) = 0 or position('''mom-''' in d) = 0 or position('''mom-''' in d) > position(a in d) then raise exception 'recount_tally 모양이 예상과 달라요'; end if;
+    d := overlay(d placing 'd.coll in (''uvote'', ''mvote'') and coalesce(x.v, '''') <> ''''' from position(a in d) for length(a));
     execute d;
   end if;
 
