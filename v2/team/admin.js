@@ -3,7 +3,7 @@ import { S, D, $, att, esc, md, wd, evName, started, evStart, isPlay, momClosed,
   isAdmin, viewMode, route, backHref, render, toast, fail, sheet, closeSheet, confirmBox, setDoc, delDoc, patchDoc, sb, uid36, todayStr, ym, mLabel, monthsList, feeMode, paidOf, cameTo, held, attended,
   syncMyDues, refreshMembers, remindInfo, inviteUrl, canKick, profileOf, posFix, sport, voteState, closeAt, past, rulesFormInit, rulesFromForm, rulesTextOf, fineRulesOf, ruleKind,
   curLineup, lineupPlayers, draftOf, formOf, autoLineup, FORMS, FORM_DESC, PICK, fitOf, KITS, isKit, kitHex, onKit, teamKit, recKitFor, kitSideOf, gkKitOf, JPATH, jerseyIcon, kitPicker, applyFix, spotXY, FUTSAL_N, FUT_FM, futOf, futDef, futDesc, jLabel, loadReqs, ls, APP, isCanceled, voteDaysOf, hmK } from "./main.js";
-import { C, IC, navBar, hd, hdTab, lrow, dlg, empty, sw, teamLogo } from "./ui.js";
+import { C, IC, navBar, hd, hdTab, lrow, dlg, empty, sw, teamLogo, telFmt, telDigits } from "./ui.js";
 import { bigTicket, strip, whenText, kindOf, vsText, myStats, teamRecord, memberGroups, seasonEvents, cancelCard } from "./member.js";
 import { canPlay, prefers, isKeeper } from "./lineup-core.js";
 import { isPC } from "./pc.js";
@@ -11,6 +11,16 @@ import { CH } from "./chat.js";
 
 /* ---------- 작은 도구 ---------- */
 const AU = { fa: null, out: "leave", next: "", rf: "", ref: "", mset: null };
+// 연락처 (2026-12-02): 운영진만 본다 (서버 정책). 휴대폰은 누르면 바로 전화, PC는 번호 창
+const telOf = u => { const c = D("contacts")[u]; return c && telDigits(c.tel).length === 11 ? telDigits(c.tel) : ""; };
+const telAsked = u => !!D("contacts")[u];
+const telBtnS = big => `flex:none;width:${big ? 44 : 40}px;height:${big ? 44 : 40}px;box-sizing:border-box;border:2px solid ${C.ink};border-radius:10px;background:#C8E8CD;box-shadow:2px 2px 0 ${C.ink};display:inline-flex;align-items:center;justify-content:center;text-decoration:none;cursor:pointer;padding:0`;
+const noTelS = `flex:none;width:40px;height:40px;box-sizing:border-box;border:2px dashed #9C9488;border-radius:10px;display:inline-flex;align-items:center;justify-content:center`;
+const phoneGray = IC.phone.replace(`stroke="${C.ink}"`, `stroke="#9C9488"`);
+// 전화 아이콘: 휴대폰은 tel: 링크, PC는 번호 창을 연다 (act가 있으면 그 동작으로)
+const telIcon = (name, tel, big, act) => isPC()
+  ? `<button type="button" data-act="${act ? esc(act.a) : "telPop"}" ${act ? `data-u="${esc(act.u)}"` : `data-n="${esc(name)}" data-t="${esc(tel)}"`} aria-label="${esc(name)}님 정보와 연락처 보기" style="${telBtnS(big)}">${IC.phone}</button>`
+  : `<a href="tel:${esc(tel)}" aria-label="${esc(name)}님에게 전화 걸기" style="${telBtnS(big)}">${IC.phone}</a>`;
 const owner = () => isAdmin(); // 역할은 운영진과 팀원 둘 (2026-11-25): 예전 Admin 일은 운영진 누구나
 const evLabel = e => `${md(e.date)} ${wd(e.date)} ${kindOf(e)}`;
 const gname = (e, u) => u && u.startsWith("g:") ? ((((e && e.guests) || {})[u.slice(2)] || {}).name || "용병") : nameOf(u);
@@ -93,6 +103,7 @@ function aRequests() {
       <div class="spread" style="align-items:flex-start"><span style="display:flex;flex-direction:column;gap:4px;min-width:0"><b style="font-size:18px">${esc(r.display_name)}</b><span style="font-size:12px">카카오 이름 ${esc(r.kakao_name || "없음")}</span></span><span class="tag">기다림</span></div>
       ${same ? `<div style="border:2px dashed ${C.ink};background:${C.bg};border-radius:8px;padding:8px 12px;font-size:12px;font-weight:700;line-height:1.6">팀에 같은 이름이 있어요 (${esc((same.p.num ? same.p.num + " " : "") + same.name)}). 같은 사람이 다른 카카오 계정으로 들어온 건 아닌지 확인해 주세요.</div>` : ""}
       ${r.message ? `<div style="background:${C.bg};border:2px dashed ${C.ink};border-radius:8px;padding:8px 12px;font-size:14px;line-height:1.6">${esc(r.message)}</div>` : ""}
+      ${telDigits(r.tel).length === 11 ? `<span style="display:flex;align-items:center;gap:12px;border-top:2px dotted ${C.ink};padding-top:8px"><span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:12px;color:${C.sub}">휴대폰 번호</span><b class="bc" style="font-size:22px;letter-spacing:1px">${esc(telFmt(r.tel))}</b></span>${telIcon(r.display_name, telDigits(r.tel), true)}</span>` : `<span style="font-size:12px;color:${C.sub}">연락처를 남기지 않았어요</span>`}
       <span class="note">${esc(stampT(r.created_at))} 신청</span>
       <div class="grid2"><button class="btn" data-act="reqNo" data-id="${esc(r.user_id)}">거절</button><button class="btn g" data-act="reqOk" data-id="${esc(r.user_id)}">받기</button></div></div>`;
   };
@@ -259,9 +270,15 @@ function teamOutSheet() {
 const GCODE = { 골키퍼: "GK", 수비: "DF", 미드필더: "MF", 공격: "FW" };
 function aMembers() {
   const n = S.members.length;
-  return `${hd("팀원 관리", back("#/team"), { sub: `${n}명, 눌러서 관리해요` })}<div class="body" style="gap:16px">
+  return `${hd("팀원 관리", back("#/team"), { sub: `${n}명, 눌러서 관리하고 ${isPC() ? "전화 아이콘으로 번호를 봐요" : "전화 아이콘으로 바로 전화해요"}` })}<div class="body" style="gap:16px">
     ${memberGroups().map(gr => `<section class="bcard" aria-label="${esc(gr.g)}"><span class="bch spread"><b class="bs">${GCODE[gr.g] ? GCODE[gr.g] + " " : ""}${esc(gr.g)}</b><span style="font-size:12px;font-weight:400">${gr.xs.length}명</span></span>
-      ${gr.xs.map(x => `<button type="button" class="bcr mrow" data-act="aMember" data-u="${esc(x.uid)}"><b class="bc" style="flex:none;width:34px;font-size:24px;text-align:center">${esc(x.p.num || "-")}</b><span style="flex:1;font-size:16px;font-weight:700">${esc(x.name)}${x.uid === S.uid ? ` <span style="font-weight:500;color:${C.sub};font-size:12px">나</span>` : ""} ${x.role !== "member" ? `<span class="tag gray" style="font-size:11px">운영진</span>` : ""}</span><span class="bc" style="font-size:15px;font-weight:700">${esc(posTxt(x.p).replace(/, /g, " / "))}</span></button>`).join("")}</section>`).join("") || empty("아직 팀원이 없어요")}
+      ${gr.xs.map(x => { const me = x.uid === S.uid, tel = telOf(x.uid);
+        const pc = isPC(), pos = esc(posTxt(x.p).replace(/, /g, " / ")), tg = x.role !== "member" ? `<span class="tag gray" style="font-size:11px">운영진</span>` : "", nm = `${esc(x.name)}${me ? ` <span style="font-weight:500;color:${C.sub};font-size:12px">나</span>` : ""}`;
+        const sz = s0 => pc ? s0.replace("width:40px;height:40px", "width:36px;height:36px") : s0;
+        // PC 시안: 이름 아래 포지션, 전화 아이콘은 36px (누르면 팀원 창)
+        const inner = pc ? `<b class="bc" style="flex:none;width:28px;font-size:20px">${esc(x.p.num || "-")}</b><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;text-align:left"><b style="font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${nm}</b><span style="display:flex;align-items:center;gap:6px;min-width:0"><span class="bc" style="font-size:12px;font-weight:600;white-space:nowrap">${pos || "포지션 미정"}</span></span></span>${tg ? `<span class="tag ink" style="position:absolute;top:-9px;right:10px;font-size:10px;padding:0 5px;line-height:1.5">운영진</span>` : ""}`
+          : `<b class="bc" style="flex:none;width:34px;font-size:20px;text-align:center">${esc(x.p.num || "-")}</b><span style="flex:1;min-width:0;font-size:16px;font-weight:700">${nm} ${tg}</span><span class="bc" style="font-size:15px;font-weight:700">${pos}</span>`;
+        return `<div class="bcr" style="${pc ? "position:relative;" : ""}padding:0 ${pc ? 8 : 12}px 0 0;gap:${pc ? 6 : 4}px${me ? `;background:#C8E8CD` : ""}"><button type="button" class="mrow" data-act="aMember" data-u="${esc(x.uid)}" style="flex:1;min-width:0;display:flex;align-items:center;gap:${pc ? 8 : 12}px;min-height:${pc ? 48 : 60}px;padding:6px 8px 6px ${pc ? 10 : 14}px;border:0;cursor:pointer">${inner}</button>${me ? (pc ? "" : `<span aria-hidden="true" style="flex:none;width:40px"></span>`) : tel ? telIcon(x.name, tel, false, pc ? { a: "aMember", u: x.uid } : null).replace(telBtnS(false), sz(telBtnS(false))) : `<span role="img" aria-label="${esc(x.name)}님은 연락처를 남기지 않았어요" style="${sz(noTelS)}">${phoneGray}</span>`}</div>`; }).join("")}</section>`).join("") || empty("아직 팀원이 없어요")}
   </div>${nav("팀")}`;
 }
 function memberSheet(u) {
@@ -269,6 +286,7 @@ function memberSheet(u) {
   const me = u === S.uid; const roleBtn = isAdmin() && !me;
   sheet(`<div class="row" style="gap:12px"><b class="bc" style="font-size:44px;line-height:1">${esc(x.p.num || "")}</b><span style="display:flex;flex-direction:column;gap:4px"><b class="bh" style="font-size:24px">${esc(x.name)}</b><span style="font-size:12px">${esc(posTxt(x.p) || "포지션 미정")} ${ROLE[x.role]}</span></span></div>
     ${me ? `<span class="note">나예요. 내 포지션은 홈에서 바꿔요.</span>` : ""}
+    ${me ? "" : telOf(u) ? `<div style="display:flex;align-items:center;gap:12px;border:2px solid ${C.ink};border-radius:12px;background:${C.white};padding:10px 12px 10px 16px"><span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:12px;color:${C.sub}">휴대폰 번호, 운영진만 보여요</span><b class="bc" style="font-size:22px;letter-spacing:1px">${esc(telFmt(telOf(u)))}</b></span>${isPC() ? "" : `<a href="tel:${esc(telOf(u))}" style="flex:none;height:44px;padding:0 14px;box-sizing:border-box;border:2px solid ${C.ink};border-radius:10px;background:#C8E8CD;box-shadow:3px 3px 0 ${C.ink};display:inline-flex;align-items:center;gap:6px;font:700 15px 'IBM Plex Sans KR',sans-serif;color:${C.ink};text-decoration:none">${IC.phone}전화</a>`}</div>${isPC() ? `<span class="note">PC에서는 번호만 보여요. 휴대폰 매니볼에서는 전화 아이콘을 누르면 바로 전화가 걸려요.</span>` : ""}` : `<span style="font-size:13px;line-height:1.6;border:2px dashed #9C9488;border-radius:12px;padding:10px 14px">${telAsked(u) ? "연락처를 남기지 않았어요. 남길지는 팀원이 골라요." : "아직 연락처를 남기지 않았어요. 남길지는 팀원이 골라요."}</span>`}
     ${roleBtn ? (x.role === "admin" || x.role === "owner" ? `<button class="box" data-act="setRole" data-u="${esc(u)}" data-v="member" style="flex-direction:row;align-items:center;justify-content:space-between;border-radius:12px"><b>팀원으로 내리기</b></button>` : `<button class="box" data-act="setRole" data-u="${esc(u)}" data-v="admin" style="flex-direction:row;align-items:center;justify-content:space-between;border-radius:12px"><b>운영진으로 정하기</b><span class="tag blue">Admin</span></button>`) : ""}
     ${canKick({ uid: u, role: x.role }) ? `<button class="box clay" data-act="aKick" data-u="${esc(u)}" style="border-radius:12px;text-align:left"><b>팀에서 내보내기</b></button>` : ""}
     <span class="note">운영진은 팀원을 운영진으로 정하거나, 다른 운영진을 팀원으로 내리거나 내보낼 수 있어요. 내리거나 내보내면 운영진 모두에게 알림이 가요.</span>
@@ -885,6 +903,8 @@ export const AACT = {
   aLevel: t => { if (!owner()) return; S.form.level = Number(t.dataset.v) || 0; render(); },
   aTeamOut: () => { AU.out = "leave"; teamOutSheet(); },
   aMember: t => memberSheet(t.dataset.u),
+  telPop: t => { const n = t.dataset.n || "", tel = telDigits(t.dataset.t); if (tel.length !== 11) return;
+    sheet(`<b class="bh" style="font-size:24px">${esc(n)}</b><div style="display:flex;flex-direction:column;gap:2px;border:2px solid ${C.ink};border-radius:12px;background:${C.white};padding:10px 16px"><span style="font-size:12px;color:${C.sub}">휴대폰 번호</span><b class="bc" style="font-size:24px;letter-spacing:1px">${esc(telFmt(tel))}</b></div><span class="note">운영진만 볼 수 있는 번호예요. 휴대폰 매니볼에서는 전화 아이콘을 누르면 바로 전화가 걸려요.</span><button class="btn block" data-act="closeSheet">닫기</button>`); },
   aKick: t => { const u = t.dataset.u; closeSheet();
     dlg(`<h3 style="text-align:center">${esc(nameOf(u))}를 내보낼까요?</h3><span style="font-size:14px;line-height:1.6;text-align:center">내보내면 이 팀의 일정과 기록을 볼 수 없어요.<br>다시 들어오려면 초대 링크를 받아야 해요.</span><div class="grid2"><button class="btn" data-act="closeSheet" style="background:${C.sec2}">남기기</button><button class="btn c" id="kOk">내보내기</button></div>`);
     $("#kOk").onclick = async ev => { ev.target.disabled = true; const { error } = await sb.rpc("remove_member", { p_team: S.tid, p_user: u }); closeSheet(); if (error) fail(error); else { toast("내보냈어요"); refreshMembers(); } }; },

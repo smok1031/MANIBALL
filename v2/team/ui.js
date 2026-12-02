@@ -8,6 +8,7 @@ import { isPC } from "./pc.js";
 export const C = { bg: "#FBF7EF", ink: "#121110", sub: "#5B5650", line: "#DDD6C8", mute: "#9C9488", gray: "#FFFFFF", white: "#FFFFFF", blue: "#CDDFFF", orange: "#FCD01A", green: "#C8E8CD", pink: "#FDD1D8", clay: "#FFECEF", teal: "#121110", yel: "#FCD01A", danger: "#8C3B28", fc: "#5B8DEF", fs: "#69BA7C", sec: "var(--sec)", sec2: "var(--sec2)", sec3: "var(--sec3)", sect: "var(--sect)", sh: "4px 4px 0 #121110" };
 const sv = (d, w = 20, sw = 2.2, extra = "") => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="${C.ink}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${extra}>${d}</svg>`;
 export const IC = {
+  phone: sv(`<path d="M5 4h3l2 5-2.5 1.5a11 11 0 0 0 6 6L15 14l5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"></path>`, 18),
   back: sv(`<path d="M15 5l-7 7 7 7"></path>`, 22),
   chev: sv(`<path d="M9 5l7 7-7 7"></path>`, 18, 2.4, ` class="chev"`),
   arrow: sv(`<path d="M5 12h14M13 6l6 6-6 6"></path>`, 20, 2.4),
@@ -101,3 +102,7 @@ export const sw = on => `<span class="sw${on ? " on" : ""}" aria-hidden="true"><
 export const empty = (t, s = "") => `<div class="empty"><b>${esc(t)}</b>${s ? `<span>${s}</span>` : ""}</div>`;
 export const initial = n => (String(n || "").replace(/[^0-9A-Za-z가-힣]/g, "")[0] || "?");
 export const isRoute = re => re.test(route());
+// 휴대폰 번호 (2026-12-02 연락처): 010-1234-5678 꼴로 보여 주고, 숫자만 저장한다
+export const telDigits = v => String(v || "").replace(/\D/g, "").slice(0, 11);
+export const telFmt = v => { const d = telDigits(v); return d.length < 4 ? d : d.length < 8 ? d.slice(0, 3) + "-" + d.slice(3) : d.slice(0, 3) + "-" + d.slice(3, 7) + "-" + d.slice(7); };
+export const telOk = v => /^(010\d{8})?$/.test(telDigits(v)) && String(v || "").replace(/[\d\s-]/g, "") === "";

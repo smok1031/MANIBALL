@@ -5,7 +5,7 @@ import { SUPABASE_URL, SUPABASE_KEY } from "../../src/config.js";
 import { memberRoute, memberForm, MACT } from "./member.js";
 import { planLineup, canPlay, prefers, FIELD, isKeeper, fitOf } from "./lineup-core.js";
 import { adminRoute, adminForm, AACT, eventFormInit, remindLeft, remindSheet, playerSheet, rosterSheet } from "./admin.js";
-import { hd as uiHd, navBar, C, IC, teamLogo, setSec } from "./ui.js";
+import { hd as uiHd, navBar, C, IC, teamLogo, setSec, telDigits, telFmt, telOk } from "./ui.js";
 import { pushGateGo, pushInit, pushToggle, pushDetach, pushGateOn, vPushGate, pushGateCheck, pushGateOut, pushGateCopy, pushGateInstall } from "./push.js";
 import { chatLoad, chatOnChange, CHACT, evEnd } from "./chat.js";
 import { isPC, onPCChange, pcShell, pcSplit, pcMarkSel } from "./pc.js";
@@ -175,7 +175,9 @@ async function loadTeam(tid) {
 // 가입 신청 (운영진만 볼 수 있다. 서버 정책도 같다)
 async function loadReqs() {
   if (!S.tid || !isAdmin()) { S.reqs = []; return; }
-  const { data, error } = await sb.from("join_requests").select("user_id,display_name,kakao_name,message,device,created_at").eq("team_id", S.tid).eq("status", "pending").order("created_at");
+  const q = cols => sb.from("join_requests").select(cols).eq("team_id", S.tid).eq("status", "pending").order("created_at");
+  let { data, error } = await q("user_id,display_name,kakao_name,message,device,tel,created_at");
+  if (error) ({ data, error } = await q("user_id,display_name,kakao_name,message,device,created_at")); // 번호 칸 반영 전
   S.reqs = error ? [] : data || [];
 }
 // 내가 남긴 가입 신청 (승인을 기다리는 화면용)
@@ -247,7 +249,7 @@ async function patchDoc(c, id, patch) {
   if (error) { restore(c, id, old); throw error; } if (data && data.data) put(c, id, data.data); scheduleRender();
 }
 async function delDoc(c, id) { const { error } = await sb.from("docs").delete().eq("team_id", S.tid).eq("coll", c).eq("id", id); if (error) throw error; drop(c, id); }
-const GUARD = { last_admin: "마지막 운영진은 다음 운영진을 정해야 나갈 수 있어요", ask_maniball: "팀 지우기는 매니볼에 요청해 주세요", admin_only: "운영진만 할 수 있어요", slot_taken: "다른 사람이 먼저 자리를 잡았어요", no_ask: "물어본 자리가 없어요. 이미 지났을 수 있어요", too_fast: "너무 빨리 반복하고 있어요. 잠시 뒤에 다시 해 주세요", event_canceled: "취소된 일정이라 바꿀 수 없어요", maintenance: "점검이 곧 시작돼서 저장되지 않았어요. 다시 열리면 한 번 더 눌러 주세요", not_closed: "아직 벌금 기준 시각 전이에요. 투표에서 바로 바꿔 주세요", need_late_cancel: "벌금 기준 시각이 지나서 사유를 남기고 불참으로 바꿔야 해요", mom_self: "MOM은 다른 사람에게만 줄 수 있어요", mom_not_came: "이날 온 사람만 MOM 투표를 할 수 있어요", guest_closed: "지금은 이 경기 용병 신청을 받지 않아요", event_started: "경기가 시작돼서 바꿀 수 없어요", not_going: "참석이나 늦참일 때만 바꿀 수 있어요", need_agree: "벌금에 동의해야 바꿀 수 있어요", admin_only: "운영진만 할 수 있어요", no_request: "이미 처리된 신청이에요", bad_request: "이름을 확인해 주세요", request_limit: "가입 신청은 한 번에 5팀까지 남길 수 있어요", vote_closed: "투표가 마감돼서 바꿀 수 없어요", no_event: "지워진 일정이에요", bad_vote: "저장할 수 없는 응답이에요", team_limit: "팀은 한 사람당 5개까지 만들 수 있어요", bad_code: "초대 링크가 바뀌었거나 잘못됐어요. 운영진에게 새 링크를 받아 주세요", mom_locked: "MOM 투표는 한 번만 낼 수 있어요", mom_closed: "MOM 투표 시간이 아니에요", no_player: "팀에 없는 사람이에요", poll_closed: "마감된 설문이에요", no_option: "없는 보기예요", no_poll: "지워진 설문이에요", owner_only: "운영진만 할 수 있어요", bad_inquiry: "평가 내용을 확인해 주세요", kick_denied: "운영진은 팀원만 내보낼 수 있어요", next_not_admin: "다음 운영진은 팀원 중에서 골라 주세요", owner_cannot_leave: "운영진은 다음 운영진을 정해야 나갈 수 있어요", not_self: "나에게는 할 수 없어요", not_allowed: "운영진만 할 수 있어요", owner_has_members: "팀원이 남아 있어요. 팀 설정에서 다음 운영진을 정하고 팀을 나가 주세요" };
+const GUARD = { last_admin: "마지막 운영진은 다음 운영진을 정해야 나갈 수 있어요", ask_maniball: "팀 지우기는 매니볼에 요청해 주세요", admin_only: "운영진만 할 수 있어요", slot_taken: "다른 사람이 먼저 자리를 잡았어요", no_ask: "물어본 자리가 없어요. 이미 지났을 수 있어요", too_fast: "너무 빨리 반복하고 있어요. 잠시 뒤에 다시 해 주세요", event_canceled: "취소된 일정이라 바꿀 수 없어요", maintenance: "점검이 곧 시작돼서 저장되지 않았어요. 다시 열리면 한 번 더 눌러 주세요", not_closed: "아직 벌금 기준 시각 전이에요. 투표에서 바로 바꿔 주세요", need_late_cancel: "벌금 기준 시각이 지나서 사유를 남기고 불참으로 바꿔야 해요", mom_self: "MOM은 다른 사람에게만 줄 수 있어요", mom_not_came: "이날 온 사람만 MOM 투표를 할 수 있어요", guest_closed: "지금은 이 경기 용병 신청을 받지 않아요", event_started: "경기가 시작돼서 바꿀 수 없어요", not_going: "참석이나 늦참일 때만 바꿀 수 있어요", need_agree: "벌금에 동의해야 바꿀 수 있어요", admin_only: "운영진만 할 수 있어요", no_request: "이미 처리된 신청이에요", bad_request: "이름을 확인해 주세요", bad_tel: "010으로 시작하는 11자리 번호를 넣어 주세요", request_limit: "가입 신청은 한 번에 5팀까지 남길 수 있어요", vote_closed: "투표가 마감돼서 바꿀 수 없어요", no_event: "지워진 일정이에요", bad_vote: "저장할 수 없는 응답이에요", team_limit: "팀은 한 사람당 5개까지 만들 수 있어요", bad_code: "초대 링크가 바뀌었거나 잘못됐어요. 운영진에게 새 링크를 받아 주세요", mom_locked: "MOM 투표는 한 번만 낼 수 있어요", mom_closed: "MOM 투표 시간이 아니에요", no_player: "팀에 없는 사람이에요", poll_closed: "마감된 설문이에요", no_option: "없는 보기예요", no_poll: "지워진 설문이에요", owner_only: "운영진만 할 수 있어요", bad_inquiry: "평가 내용을 확인해 주세요", kick_denied: "운영진은 팀원만 내보낼 수 있어요", next_not_admin: "다음 운영진은 팀원 중에서 골라 주세요", owner_cannot_leave: "운영진은 다음 운영진을 정해야 나갈 수 있어요", not_self: "나에게는 할 수 없어요", not_allowed: "운영진만 할 수 있어요", owner_has_members: "팀원이 남아 있어요. 팀 설정에서 다음 운영진을 정하고 팀을 나가 주세요" };
 function fail(e) { const m = errMsg(e); const k = Object.keys(GUARD).find(x => m.includes(x)); toast(k ? GUARD[k] : /JWT|fetch|network/i.test(m) ? "연결이 끊겼어요. 잠시 후 다시 해 주세요" : "저장하지 못했어요. 잠시 후 다시 해 주세요"); console.error(e); }
 
 /* ---------- 사람과 참석 ---------- */
@@ -492,6 +494,22 @@ function teamDrop(btn) {
 }
 const DEV = { phone: "휴대폰", pc: "PC" };
 const stamp = iso => { const d = new Date(new Date(iso).getTime() + 9 * 3600e3); return `${d.getUTCMonth() + 1}.${String(d.getUTCDate()).padStart(2, "0")} ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`; };
+// 연락처 (2026-12-02 시안 A안): 휴대폰 번호는 고를 수 있고, 남길 때만 두 동의가 필요하다. 같은 팀 운영진만 본다
+const TERMS_A = [["받는 정보", "휴대폰 번호"], ["쓰는 곳", "경기와 팀 운영 연락"], ["보관 기간", "팀을 나가거나 탈퇴하거나 동의를 거두면 바로 지워요"], ["거부할 권리", "동의하지 않아도 가입하고 모든 기능을 쓸 수 있어요. 운영진에게 전화 연락만 받지 못해요."]];
+const TERMS_B = tn => [["받는 사람", `${tn || "팀"} 운영진`], ["쓰는 곳", "경기와 팀 운영 연락"], ["보여주는 정보", "휴대폰 번호"], ["보는 기간", "내가 팀에 있는 동안. 나가거나 동의를 거두면 더는 볼 수 없어요"], ["거부할 권리", "동의하지 않아도 가입하고 모든 기능을 쓸 수 있어요. 팀원과 다른 팀은 번호를 볼 수 없어요."]];
+const telBad = f => !!(f.tried && !telOk(f.tel));
+function telField(f) {
+  const bad = telBad(f);
+  return `<label class="fld"><span class="lb">휴대폰 번호 <span style="font-weight:500;color:${C.sub}">선택</span></span><input class="inp" data-bind="tel" value="${esc(telFmt(f.tel || ""))}" inputmode="tel" maxlength="13" placeholder="010-0000-0000" autocomplete="tel" aria-invalid="${bad}"${bad ? ` style="border-color:#8C3B28"` : ""}>${bad ? `<span role="alert" style="font-size:12px;font-weight:700;color:#8C3B28">010으로 시작하는 11자리 번호를 넣어 주세요</span>` : `<span class="note">남기면 같은 팀 운영진이 경기나 팀 일로 연락할 때 써요</span>`}</label>`;
+}
+function consentBox(f, tn) {
+  const box = on => `<span aria-hidden="true" style="flex:none;width:28px;height:28px;box-sizing:border-box;border:2px solid ${C.ink};border-radius:7px;display:flex;align-items:center;justify-content:center;background:${on ? C.ink : C.white}">${on ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="${C.bg}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>` : ""}</span>`;
+  const item = (k, sk, label, terms) => `<div style="border-top:2px solid ${C.ink};display:flex;flex-direction:column"><div style="display:flex;align-items:center;gap:8px;padding:4px 8px 4px 4px"><button type="button" role="checkbox" aria-checked="${!!f[k]}" data-act="ctog" data-k="${k}" style="flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:56px;padding:0 8px 0 12px;border:0;background:transparent;font-family:inherit;color:${C.ink};text-align:left;cursor:pointer">${box(!!f[k])}<span style="display:flex;flex-direction:column;gap:2px"><b style="font-size:14px;line-height:1.4">${label}</b><span style="font-size:12px;color:${C.sub}">선택</span></span></button><button type="button" aria-expanded="${!!f[sk]}" data-act="ctog" data-k="${sk}" style="flex:none;height:36px;padding:0 10px;border:2px solid ${C.ink};border-radius:8px;background:${C.bg};font:700 13px 'IBM Plex Sans KR',sans-serif;color:${C.ink};cursor:pointer">${f[sk] ? "접기" : "자세히"}</button></div>${f[sk] ? `<div style="border-top:2px dotted ${C.ink};background:${C.bg};padding:12px 16px 14px;display:flex;flex-direction:column;gap:8px">${terms.map(([k2, v]) => `<div style="display:grid;grid-template-columns:76px minmax(0,1fr);gap:12px;font-size:13px;line-height:1.55"><b>${esc(k2)}</b><span>${esc(v)}</span></div>`).join("")}</div>` : ""}</div>`;
+  const need = f.tried && telDigits(f.tel) && !(f.agA && f.agB);
+  return `<div style="border:2px solid ${C.ink};border-radius:12px;background:${C.white};box-shadow:4px 4px 0 ${C.ink};overflow:hidden"><div style="padding:12px 16px;display:flex;flex-direction:column;gap:2px"><b style="font-size:15px">연락처 동의</b><span style="font-size:12px;color:${C.sub};line-height:1.5">번호를 남길 때만 필요해요. 동의하지 않아도 가입하고 모든 기능을 쓸 수 있어요.</span></div>${item("agA", "showA", "연락처 모으기와 쓰기에 동의해요", TERMS_A)}${item("agB", "showB", "같은 팀 운영진에게 연락처를 보여주는 데 동의해요", TERMS_B(tn))}${need ? `<div role="alert" style="border-top:2px solid ${C.ink};background:#FFF4EF;padding:10px 16px;font-size:12px;font-weight:700;color:#8C3B28;line-height:1.5">번호를 남기려면 두 동의가 모두 필요해요. 남기지 않으려면 번호 칸을 비워 주세요.</div>` : ""}</div>`;
+}
+// 번호를 보낼 수 있는지: 비었으면 그대로, 적었으면 형식과 두 동의
+const telReady = f => telOk(f.tel) && (!telDigits(f.tel) || (f.agA && f.agB));
 // 초대 링크로 들어왔고 아직 팀원이 아니면: 가입 신청을 남긴다
 function vJoinReq() {
   const f = S.form, t = S.joinTeam || {};
@@ -500,16 +518,38 @@ function vJoinReq() {
     <h1 class="bh" style="margin:0;font-weight:400;font-size:24px">가입 신청</h1>
     ${INVCARD(t.name, "", "가입 신청을 남기면 운영진이 확인하고 받아 줘요. 받으면 바로 들어갈 수 있어요.")}
     <label class="fld"><span class="lb">팀에서 쓰는 이름</span><input class="inp" data-bind="name" value="${esc(f.name || "")}" maxlength="20" placeholder="예: 김민준" autocomplete="off"></label>
+    ${telField(f)}
     <label class="fld"><span class="lb">운영진에게 한마디 <span style="font-weight:500;color:${C.sub}">안 써도 돼요</span></span><textarea class="inp" data-bind="msg" maxlength="100" style="min-height:80px" placeholder="예: 수요일 풋살 같이 하는 김민준입니다">${esc(f.msg || "")}</textarea></label>
+    ${consentBox(f, t.name)}
+    <span class="note">이름은 가입 신청에 꼭 필요해서 동의 없이 받아요. 연락처를 남기면 이 팀 운영진만 보고, 거절되거나 신청을 취소하면 바로 지워져요.</span>
     <span class="note">지금 로그인된 카카오 계정은 <b style="color:${C.ink}">${esc(suggestedName() || "이름 없음")}</b>이에요. 평소 쓰는 계정이 아니면 <button class="lnk" data-act="logout" style="min-height:0;padding:0;font-size:12px">로그아웃</button>하고 그 계정으로 다시 들어와 주세요.</span>
     <button class="btn o block" data-act="joinSend" style="margin-top:auto">가입 신청 보내기</button>
   </div>`;
+}
+// 연락처가 없는 팀원에게 팀에 들어갈 때 한 번만 물어본다 (넣지 않아도 들어간다)
+function vContact() {
+  const f = S.form;
+  return `<div style="flex:1;display:flex;flex-direction:column;padding:32px 24px 32px;gap:16px;max-width:520px;width:100%;box-sizing:border-box;margin:0 auto">
+    ${MBRAND(36)}
+    <div style="display:flex;flex-direction:column;gap:6px"><h1 class="bh" style="margin:4px 0 0;font-weight:400;font-size:30px;line-height:1.2">연락처를<br>남길까요?</h1><span style="font-size:14px;line-height:1.6"><b>${esc((S.team || {}).name || "팀")}</b> 운영진이 경기나 팀 일로 연락할 수 있게 휴대폰 번호를 남길 수 있어요. 남기지 않아도 그대로 쓸 수 있고, 이 화면은 한 번만 떠요.</span></div>
+    ${telField(f)}
+    ${consentBox(f, (S.team || {}).name)}
+    <button class="btn o block" data-act="contactSave" style="margin-top:auto">저장하고 들어가기</button>
+    <button class="btn block" data-act="contactSkip">넣지 않고 들어가기</button>
+  </div>`;
+}
+async function checkContact(tid) {
+  if (isDemo() || S.tid !== tid || S.flow) return;
+  const { data, error } = await sb.rpc("my_contact", { p_team: tid });
+  if (error || data || S.tid !== tid || S.flow || !S.ready) return; // 서버에 아직 없거나, 이미 물어봤으면 그냥 둔다
+  if (ASK.shown && document.querySelector("#layer .askp")) { closeSheet(); ASK.shown = ""; } // 자리 물어봄 창은 연락처를 묻고 나서 다시 뜬다
+  S.form = { tel: "", agA: false, agB: false }; S.flow = "contact"; render();
 }
 function vJoinWait() {
   const rs = S.myReqs || [];
   const one = r => r.status === "rejected"
     ? `<div class="box clay" style="align-items:center;text-align:center;gap:8px;padding:24px 16px;border-radius:18px"><b class="bh" style="font-size:24px">가입이 거절됐어요</b><span style="font-size:14px">${esc(r.team_name || "팀")} 운영진이 신청을 거절했어요. 궁금하면 운영진에게 직접 물어봐 주세요.</span><button class="btn block" data-act="joinCancel" data-id="${esc(r.team_id)}">확인</button></div>`
-    : `<div class="box" style="align-items:center;text-align:center;gap:8px;padding:24px 16px;border-radius:18px;box-shadow:4px 4px 0 ${C.ink}"><span style="width:56px;height:56px;border-radius:50%;border:2px solid ${C.ink};background:${C.green};display:inline-flex;align-items:center;justify-content:center">${IC.clock}</span><b class="bh" style="font-size:24px">가입 승인을 기다리고 있어요</b><b style="font-size:16px">${esc(r.team_name || "팀")}</b><span style="font-size:14px;line-height:1.6">운영진이 받으면 바로 들어갈 수 있어요. 이 화면은 저절로 새로 고쳐져요.</span><span class="note">신청 ${esc(stamp(r.created_at))}</span><button class="btn block" data-act="joinCancel" data-id="${esc(r.team_id)}">신청 취소</button></div>`;
+    : `<div class="box" style="align-items:center;text-align:center;gap:8px;padding:24px 16px;border-radius:18px;box-shadow:4px 4px 0 ${C.ink}"><span style="width:56px;height:56px;border-radius:50%;border:2px solid ${C.ink};background:${C.green};display:inline-flex;align-items:center;justify-content:center">${IC.clock}</span><b class="bh" style="font-size:24px">가입 승인을 기다리고 있어요</b><b style="font-size:16px">${esc(r.team_name || "팀")}</b><span style="font-size:14px;line-height:1.6">운영진이 받으면 바로 들어갈 수 있어요. 이 화면은 저절로 새로 고쳐져요.</span><span class="note">연락처를 남겼다면 이 팀 운영진만 봐요. 거절되거나 신청을 취소하면 바로 지워져요.</span><span class="note">신청 ${esc(stamp(r.created_at))}</span><button class="btn block" data-act="joinCancel" data-id="${esc(r.team_id)}">신청 취소</button></div>`;
   return `<div style="flex:1;display:flex;flex-direction:column;padding:32px 24px 32px;gap:16px">
     ${MBRAND(36)}
     ${rs.map(one).join("")}
@@ -1162,7 +1202,7 @@ function askRank(e) { // 대기였을 때의 순서 (자리를 물어본 사람 
   const i = ws.findIndex(x => x.uid === S.uid); return i < 0 ? 1 : i + 1;
 }
 function askCheck() {
-  if (pushGateOn()) return; // 알림 관문이 떠 있는 동안은 묻지 않는다 (관문을 지나면 뜬다)
+  if (pushGateOn() || S.flow) return; // 알림 관문, 연락처 묻기 같은 첫 화면이 떠 있는 동안은 묻지 않는다 (지나면 뜬다)
   const a = myAsk(); if (!a) return;
   if (ss.get("mb-ask-later") === a.key || ASK.shown === a.key) return;
   const L = $("#layer"); if (!L || L.innerHTML.trim()) return;
@@ -1234,6 +1274,7 @@ function render() {
   else if (S.flow === "teams") html = vTeams();
   else if (S.flow === "joinReq") html = vJoinReq();
   else if (S.flow === "joinWait") html = vJoinWait();
+  else if (S.flow === "contact") html = vContact();
   else if (S.flow === "profile") html = vProfile(false);
   else if (S.flow === "rules") html = vRules();
   // 알림 관문: 어느 기기에서도 알림을 안 켠 계정은 알림을 켜야 팀으로 들어간다 (push.js, 시안 6-7)
@@ -1297,6 +1338,7 @@ function onRoute(force) {
 document.addEventListener("input", ev => {
   const t = ev.target;
   cleanNum(t);
+  if (t.dataset.bind === "tel") { const v = telFmt(t.value); if (v !== t.value) { t.value = v; try { t.setSelectionRange(v.length, v.length); } catch (e) { /* 지원 안 하는 칸 */ } } }
   if (t.dataset.bind) {
     S.form[t.dataset.bind] = t.type === "checkbox" ? t.checked : t.value;
     if (t.dataset.liveSrc) document.querySelectorAll(`[data-live="${t.dataset.liveSrc}"]`).forEach(el => { el.textContent = t.value || (t.dataset.liveSrc === "name" ? "이름" : ""); });
@@ -1440,9 +1482,13 @@ const ACT = {
   joinSend: async t => {
     const name = String(S.form.name || "").trim();
     if (!name) { toast("팀에서 쓰는 이름을 적어 주세요"); return; }
+    if (!telReady(S.form)) { S.form.tried = true; render(); toast(!telOk(S.form.tel) ? "휴대폰 번호를 확인하거나 칸을 비워 주세요" : "번호를 남기려면 두 동의가 모두 필요해요"); return; }
     t.disabled = true;
     try {
-      const { data, error } = await sb.rpc("request_join", { p_code: S.joinCode, p_name: name.slice(0, 20), p_message: String(S.form.msg || "").trim().slice(0, 100), p_device: devNow() });
+      const tel = telDigits(S.form.tel), base = { p_code: S.joinCode, p_name: name.slice(0, 20), p_message: String(S.form.msg || "").trim().slice(0, 100), p_device: devNow() };
+      let { data, error } = await sb.rpc("request_join", { ...base, p_tel: tel });
+      // 서버에 번호 칸이 아직 없으면 (반영 전) 번호 없이 보낸다. 번호를 적었으면 막는다
+      if (error && error.code === "PGRST202" && !tel) ({ data, error } = await sb.rpc("request_join", base));
       if (error) throw error;
       if (data === "member") { await loadTeams(); return enter(S.joinTeam.id); }
       S.joinCode = ""; await loadMyReqs(); startJoinWait();
@@ -1452,6 +1498,18 @@ const ACT = {
     const r = (S.myReqs || []).find(x => x.team_id === t.dataset.id); if (!r) return;
     const go = async () => { const { error } = await sb.rpc("cancel_join", { p_team: r.team_id }); if (error) return fail(error); await loadMyReqs(); if ((S.myReqs || []).length) render(); else { clearInterval(joinPoll); S.flow = ""; if (S.teams.length) enter((S.teams.find(x => x.id === ls.get("mb-team")) || S.teams[0]).id); else startCreate(); } };
     if (r.status === "rejected") go(); else confirmBox("가입 신청 취소", `${r.team_name || "팀"} 가입 신청을 취소할까요?`, "신청 취소", go);
+  },
+  ctog: t => { const k = t.dataset.k; if (!["agA", "agB", "showA", "showB"].includes(k)) return; S.form[k] = !S.form[k]; render(); },
+  contactSave: async t => {
+    if (!telDigits(S.form.tel) || !telReady(S.form)) { S.form.tried = true; render(); toast(!telDigits(S.form.tel) || !telOk(S.form.tel) ? "휴대폰 번호를 확인해 주세요" : "번호를 남기려면 두 동의가 모두 필요해요"); return; }
+    t.disabled = true; const { error } = await sb.rpc("set_my_contact", { p_team: S.tid, p_tel: telDigits(S.form.tel) });
+    if (error) { t.disabled = false; return fail(error); }
+    S.flow = ""; S.form = {}; render(); toast("저장했어요. 이 팀 운영진만 볼 수 있어요");
+  },
+  contactSkip: async t => {
+    t.disabled = true; const { error } = await sb.rpc("set_my_contact", { p_team: S.tid, p_tel: "" });
+    if (error) { t.disabled = false; return fail(error); }
+    S.flow = ""; S.form = {}; render(); toast("연락처 없이 들어가요");
   },
   joinLeave: () => { clearInterval(joinPoll); S.flow = ""; enter((S.teams.find(x => x.id === ls.get("mb-team")) || S.teams[0]).id); },
   reqOk: async t => {
@@ -1542,6 +1600,7 @@ async function enter(tid) {
   if (!isAdmin() && !(S.rsvp[S.uid] || {}).agreedAt) { S.flow = "rules"; render(); return; }
   S.flow = ""; S.ready = true; picked.set(); onRoute(true);
   syncMyDues().catch(() => {});
+  checkContact(tid).catch(() => {});
 }
 const isDemo = () => !!(STAGE && S.session && S.session.user && S.session.user.is_anonymous);
 async function demoEnter(fresh) {
