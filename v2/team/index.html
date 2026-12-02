@@ -721,11 +721,13 @@ html.pc .pk-row.pk-on{background-color:var(--sec3)}
 .ktag{flex:none;font-size:12px;font-weight:700;border:2px solid var(--ink);border-radius:5px;padding:0 6px;background:#FFECEF;color:#6B3440;line-height:1.5}
 .ru-pf,.ru-r,.ru .pt-n{display:none}
 /* PC 팀원 (시안): 포지션별 4열 카드 */
-.pcr2[data-p="members"] section{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.pcr2[data-p="members"] section{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+/* 시안: 포지션 무리는 흰 상자 없이 제목 줄 아래 카드만 (카드와 바탕 사이 여백) */
+.pcr2[data-p="members"] section.bcard{border:0;border-radius:0;box-shadow:none;background:transparent;overflow:visible}
+.pcr2[data-p="members"] section.bcard>.bch{grid-column:1 / -1;background:transparent;padding:0 0 8px;margin-bottom:4px;justify-content:flex-start;gap:8px}
 .pcr2[data-p="members"] section>.spread{grid-column:1 / -1;margin-bottom:4px}
 .pcr2[data-p="members"] section>div,.pcr2[data-p="members"] section>button{border:2px solid var(--ink)!important;border-radius:10px;background:var(--white)!important;padding:6px 10px!important;min-height:52px!important;min-width:0}
-.pcr2[data-p="members"] section>div.bcr{padding:0 8px 0 0!important;overflow:visible}
-.pcr2[data-p="members"] section{row-gap:14px!important}
+.pcr2[data-p="members"] section>div.bcr{padding:0 8px 0 0!important}
 .pcr2[data-p="members"] section>div.bcr[style*="C8E8CD"]{background:#C8E8CD!important}
 .pcr2[data-p="members"] section>div .tag,.pcr2[data-p="members"] section>button .tag{font-size:11px}
 /* PC 현장 출석 (시안): 위에 왔음, 지각, 안 옴, 아직 수 카드 */

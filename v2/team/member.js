@@ -629,6 +629,9 @@ function mMoney() {
     ${paid.length ? `<section class="bcard" aria-label="낸 것"><b class="bch">낸 것</b>${paid.slice(0, 12).map(x => row(x, true)).join("")}</section>` : ""}${L1}
   </div>${navBar("팀")}`;
 }
+// 팀원 목록 등번호 (2026-12-02 시안): 숫자 대신 팀 홈 유니폼 색의 작은 유니폼에 등번호
+export const numJersey = (num, w = 42) => { const k = (S.settings && S.settings.kit) || {}; const hex = (KITS.find(x => x[0] === k.home) || KITS[0])[1]; const h = Math.round(w * 39 / 42);
+  return `<span class="njs" role="img" aria-label="등번호 ${esc(num || "없음")}" style="flex:none;position:relative;width:${w}px;height:${h}px;display:inline-block"><svg viewBox="-2 -2 52 48" aria-hidden="true" style="display:block;width:100%;height:100%;overflow:visible"><path d="M13 3 H19 C20 6 22 7 24 7 C26 7 28 6 29 3 H35 L46 12 L40 19 L37 17 V41 H11 V17 L8 19 L2 12 Z" fill="${hex}" stroke="${C.ink}" stroke-width="2.4" stroke-linejoin="round"></path></svg><b aria-hidden="true" style="position:absolute;inset:0;padding-top:${Math.round(h * .22)}px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;font:700 ${w >= 42 ? 17 : 15}px 'Barlow Condensed','IBM Plex Sans KR',sans-serif;line-height:1;color:${onKit(hex) === "#121110" ? C.ink : "#FFFFFF"}">${esc(num || "-")}</b></span>`; };
 const POS_ORDER = { soccer: [["골키퍼", ["GK"]], ["수비", ["LB", "LCB", "CB", "RCB", "RB"]], ["미드필더", ["CDM", "CM", "CAM"]], ["공격", ["LW", "RW", "ST"]]], futsal: [["골레이로", ["골레이로"]], ["픽소", ["픽소"]], ["아라", ["아라"]], ["피보", ["피보"]]] };
 export function memberGroups() {
   const ps = people(); const groups = POS_ORDER[sport()].map(([g, list]) => ({ g, xs: ps.filter(x => list.includes(x.p.pos1 || "")) }));
@@ -640,7 +643,7 @@ function mMembers() {
   const ps = people(); const GC = { 골키퍼: "GK", 수비: "DF", 미드필더: "MF", 공격: "FW" };
   return `${hd("팀원", "#/team", { sub: `${ps.length}명` })}<div class="body" style="gap:16px">
     ${memberGroups().map(gr => `<section class="bcard" aria-label="${esc(gr.g)}"><span class="bch spread"><b class="bs">${GC[gr.g] ? GC[gr.g] + " " : ""}${esc(gr.g)}</b><span style="font-size:12px;font-weight:400">${gr.xs.length}명</span></span>
-      ${gr.xs.map(x => `<div class="bcr"><b class="bc" style="flex:none;width:34px;font-size:24px;text-align:center">${esc(x.p.num || "-")}</b><span style="flex:1;font-size:16px;font-weight:700">${esc(x.name)}${x.uid === S.uid ? ` <span style="font-weight:500;color:${C.sub};font-size:12px">나</span>` : ""} ${x.role !== "member" ? `<span class="tag gray" style="font-size:11px">운영진</span>` : ""}</span><span class="bc" style="font-size:15px;font-weight:700">${esc([x.p.pos1, x.p.pos2].filter(Boolean).join(" / "))}</span></div>`).join("")}</section>`).join("") || empty("아직 팀원이 없어요")}
+      ${gr.xs.map(x => `<div class="bcr">${numJersey(x.p.num, isPC() ? 36 : 42)}<span style="flex:1;font-size:16px;font-weight:700">${esc(x.name)}${x.uid === S.uid ? ` <span style="font-weight:500;color:${C.sub};font-size:12px">나</span>` : ""} ${x.role !== "member" ? `<span class="tag gray" style="font-size:11px">운영진</span>` : ""}</span><span class="bc" style="font-size:15px;font-weight:700">${esc([x.p.pos1, x.p.pos2].filter(Boolean).join(" / "))}</span></div>`).join("")}</section>`).join("") || empty("아직 팀원이 없어요")}
   </div>${navBar("팀")}`;
 }
 
