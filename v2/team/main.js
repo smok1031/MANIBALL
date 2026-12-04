@@ -432,7 +432,7 @@ function vInvite(teamName, err) {
     <h1 class="bh" style="margin:0;font-weight:400;font-size:32px">팀 초대를 받았어요</h1>
     ${INVCARD(teamName, "", "카카오로 로그인하고 가입 신청을 남기면, 운영진이 확인한 뒤 팀원이 돼요.")}
     ${STEPS([["카카오로 로그인", "비밀번호 없이 바로 들어와요", "#FEE500"], ["가입 신청 남기기", "팀에서 쓰는 이름을 적어요", C.green], ["운영진 승인", "승인되면 바로 투표할 수 있어요", C.blue]])}
-    <div style="margin-top:auto;display:flex;flex-direction:column;gap:12px">${err ? ERRBOX : ""}${KKB("카카오 로그인하고 가입하기")}<span class="note" style="text-align:center;font-size:12px">처음 한 번만 하면 다음부터 바로 들어와요. ${PRIV}</span></div>
+    <div style="margin-top:auto;display:flex;flex-direction:column;gap:12px">${err ? ERRBOX : ""}${KKB("카카오 로그인")}<span class="note" style="text-align:center;font-size:12px">처음 한 번만 하면 다음부터 바로 들어와요. ${PRIV}</span></div>
   </div>`;
 }
 
