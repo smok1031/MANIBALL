@@ -1,6 +1,6 @@
-// 팀원 화면 (뉴버전 시안 4장 화면 구성). 운영진도 같은 화면을 쓰고, 운영진에게만 일정 화면 아래 운영진 메뉴와 운영 탭이 더 보인다.
-import { scrimReady, myMom, lineXY, lineLabel, momDlText, recHidden, jLabel, isCanceled, isDemo, noLate, pol, rulesTextOf, fineRulesOf, $, D, POS, QN, ROLE, S, UI, att, cameTo, held, attended, closeSheet, confirmBox, esc, evName, evStart, fail, feeMode, guestReqs, guestsOf, isAdmin, isPlay, md, momClosed, momDeadline, momOpen, momWinners, myProfile, myUv, myVote, nameOf, noticesList, past, patchDoc, people, render, ruleKind, sb, sheet, sport, started, toast, todayStr, uid36, upcoming, voteState, wd, won, ym, mLabel, closeAt, remindInfo, promotedAt, spotXY, viewMode, fineAt, fineNow, fineText, lateCancel, ls, APP, maintLocked, KITS, isKit, kitHex, onKit, teamKit, kitSideOf, gkKitOf, jerseyIcon, kitPicker , myAsk, askCard, refreshTally, setDoc, hmK } from "./main.js";
-import { C, IC, navBar, hd, hdTab, hdBrand, admBar, lrow, dlg, empty, initial, sw, teamLogo, telFmt } from "./ui.js";
+// 팀원 화면 (뉴버전 시안 4장 화면 구성). 운영진도 같은 화면을 쓰고, 운영진에게만 노란 운영진 관리 버튼과 운영 탭이 더 보인다.
+import { qLine, myMom, lineXY, lineLabel, momDlText, recHidden, jLabel, isCanceled, isDemo, noLate, pol, rulesTextOf, fineRulesOf, $, D, POS, QN, ROLE, S, UI, att, cameTo, held, attended, closeSheet, confirmBox, esc, evName, evStart, fail, feeMode, guestReqs, guestsOf, isAdmin, isPlay, md, momClosed, momDeadline, momOpen, momWinners, myProfile, myUv, myVote, nameOf, noticesList, past, patchDoc, people, render, ruleKind, sb, sheet, sport, started, toast, todayStr, uid36, upcoming, voteState, wd, won, ym, mLabel, closeAt, remindInfo, promotedAt, spotXY, viewMode, fineAt, fineNow, fineText, lateCancel, ls, APP, maintLocked, KITS, isKit, kitHex, onKit, teamKit, kitSideOf, gkKitOf, jerseyIcon, kitPicker , myAsk, askCard, refreshTally, setDoc, hmK } from "./main.js";
+import { C, IC, navBar, hd, hdTab, hdBrand, mngBtn, mngLink, lrow, dlg, empty, initial, sw, teamLogo, telFmt } from "./ui.js";
 import { afeed, adminHomeRows } from "./admin.js";
 import { isKeeper } from "./lineup-core.js";
 import { pushBusy } from "./push.js";
@@ -235,25 +235,11 @@ function mSchedule() {
   const pending = list.filter(e => voteState(e) === "open" && !myVote(e).s && !isCanceled(e)).length;
   const adm = isAdmin() && viewMode() === "admin";
   const nearId = (list.find(e => voteState(e) === "open" && !myVote(e).s && !isCanceled(e)) || {}).id;
-  const rd = adm ? Object.values(S.events).filter(scrimReady) : [];
-  const bar = adm ? admBar([[{ href: "#/new" }, "+ 일정 올리기"], [rd.length === 1 ? { href: "#/scrim/" + rd[0].id } : { act: "aSchedSheet" }, "내전 정하기"]]) : "";
-  return `${hdTab("일정")}<div class="body" style="gap:16px">
+  return `${hdTab("일정", adm ? mngBtn("aSchedSheet") : "")}<div class="body" style="gap:16px">
     <div class="mon"><b>${monthSpan(list)}</b><span style="font-size:12px;color:${C.sub}">${list.length ? pending ? "투표할 일정 " + pending + "개" : "모두 투표했어요" : ""}</span></div>
-    ${list.length ? list.map(e => ticket(e, { near: e.id === nearId })).join("") : empty("다가오는 일정이 없어요", adm ? "아래 운영진 메뉴에서 일정을 올려요." : "운영진이 일정을 올리면 여기에 보여요.")}
-  </div>${navBar("일정", bar)}`;
+    ${list.length ? list.map(e => ticket(e, { near: e.id === nearId })).join("") : empty("다가오는 일정이 없어요", adm ? "위쪽 운영진 관리에서 일정을 올려요." : "운영진이 일정을 올리면 여기에 보여요.")}
+  </div>${navBar("일정")}`;
 }
-// 일정 상세의 운영진 메뉴: 휴대폰은 네 칸(명단, 라인업, 출석, 전체 관리), PC는 용병 받기까지 글자를 길게
-function evAdmBar(e) {
-  const id = e.id, cx = isCanceled(e), play = isPlay(e), pc = isPC();
-  return admBar([
-    [{ href: "#/roster/" + id }, "참석 명단"],
-    play && !cx ? [{ href: "#/lineup/" + id }, pc ? "라인업 짜기" : "라인업"] : null,
-    cx ? null : [{ href: "#/check/" + id }, "현장 출석"],
-    pc && e.type !== "training" && !cx ? [{ href: "#/merc/" + id }, "용병 받기"] : null,
-    [{ href: "#/manage/" + id }, pc ? "이 일정 전체 관리" : "전체 관리"],
-  ], pc ? `${md(e.date)} ${wd(e.date)} ${kindOf(e)}` : "");
-}
-const evBar = (e, adm) => adm ? (isPC() ? evAdmBar(e) + navBar("일정") : navBar("일정", evAdmBar(e))) : navBar("일정");
 
 /* ===================== 4-2-1 일정 상세: 심판 카드 ===================== */
 export function bigTicket(e, a) {
@@ -322,22 +308,22 @@ function myLineup(e) {
   const mine = k => { const row = (L.q || {})[k] || {}; const i = Object.keys(row).find(j => row[j] === S.uid); return i == null ? null : Number(i); };
   const played = Array.from({ length: qn }, (_, i) => i + 1).filter(k => mine(k) != null);
   const rest = Array.from({ length: qn }, (_, i) => i + 1).filter(k => mine(k) == null);
-  const me = mine(lq); const xy = lineXY(L, L.formation, L.fkey);
+  const me = mine(lq); const LQ = qLine(L, lq); const xy = lineXY(LQ, LQ.formation, L.fkey);
   // 우리가 입을 유니폼: 경기는 운영진이 고른 쪽, 내전은 A팀 HOME, B팀 AWAY
   const kk = e.type === "match" ? kitSideOf(e, "main") : e.type === "scrim" ? kitSideOf(e, side) : "home"; const tk = teamKit(); const hexT = kitHex(tk[kk]);
   const kitLine = e.type === "training" ? "" : `<div class="row" style="gap:8px;border:2px solid ${C.ink};border-radius:10px;background:${C.white};padding:8px 12px">${jerseyIcon(hexT, 28)}<span style="flex:1;font-size:14px">${e.type === "scrim" ? side + "팀은 " : "오늘 우리는 "}<b>${kk.toUpperCase()} ${esc(tk[kk])}</b> 유니폼이에요</span>${e.type === "match" && isKit(e.oppKit) ? `<span class="note">상대 ${esc(e.oppKit)}</span>` : ""}</div>`;
-  const cards = Array.from({ length: qn }, (_, i) => i + 1).map(k => { const p = mine(k); const on = k === lq; return `<button type="button" data-act="mLq" data-q="${k}" aria-pressed="${on}" style="height:56px;border:2px ${p != null ? "solid" : "dashed"} ${C.ink};border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:${on ? `${C.ink};color:${C.bg}` : p != null ? C.white : C.bg};transition:transform .36s cubic-bezier(.3,1.6,.5,1),box-shadow .36s cubic-bezier(.3,1.6,.5,1);${on ? "transform:translate(-3px,-3px);box-shadow:3px 3px 0 #14BBC2" : ""}"><b class="bc" style="font-size:18px;line-height:1">${k}Q</b><span style="font-size:12px;font-weight:700">${p != null ? esc(L.formation[p]) : "휴식"}</span></button>`; }).join("");
+  const cards = Array.from({ length: qn }, (_, i) => i + 1).map(k => { const p = mine(k); const on = k === lq; return `<button type="button" data-act="mLq" data-q="${k}" aria-pressed="${on}" style="height:56px;border:2px ${p != null ? "solid" : "dashed"} ${C.ink};border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:${on ? `${C.ink};color:${C.bg}` : p != null ? C.white : C.bg};transition:transform .36s cubic-bezier(.3,1.6,.5,1),box-shadow .36s cubic-bezier(.3,1.6,.5,1);${on ? "transform:translate(-3px,-3px);box-shadow:3px 3px 0 #14BBC2" : ""}"><b class="bc" style="font-size:18px;line-height:1">${k}Q</b><span style="font-size:12px;font-weight:700">${p != null ? esc(qLine(L, k).formation[p]) : "휴식"}</span></button>`; }).join("");
   return `<section class="sec" aria-label="라인업">${head}
     <div class="spread" style="align-items:baseline"><span class="cn"><span style="font-size:14px;font-weight:700">내 출전</span><b class="bc" style="font-size:34px;line-height:1">${played.length}</b><span class="bc" style="font-weight:600;font-size:18px;color:${C.sub}">/ ${qn}Q</span></span><span style="font-size:12px">${rest.length ? rest.join(", ") + "쿼터는 쉬어요" : "모든 쿼터를 뛰어요"}</span></div>
     <div style="display:grid;grid-template-columns:repeat(${qn > 4 ? 4 : qn},minmax(0,1fr));gap:8px;padding:4px 4px 4px">${cards}</div>
     ${kitLine}
     <div class="pitch" style="height:560px;background:repeating-linear-gradient(180deg,#64A823 0 56px,#5B9A1F 56px 112px)"><span class="l" style="left:10px;right:10px;top:10px;bottom:10px;border-radius:4px"></span><span class="l" style="left:10px;right:10px;top:50%;height:0;border-width:2px 0 0"></span><span class="l" style="left:50%;top:50%;width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%"></span><span class="l" style="left:50%;top:10px;width:140px;height:46px;margin-left:-70px;border-top:0"></span><span class="l" style="left:50%;bottom:10px;width:140px;height:46px;margin-left:-70px;border-bottom:0"></span>
-      ${(L.formation || []).map((pos, i) => { const p = xy[i] || { x: 50, y: 50 }; const isMe = i === me; const u = ((L.q || {})[lq] || {})[i]; const guest = !!u && String(u).startsWith("g:");
+      ${(LQ.formation || []).map((pos, i) => { const p = xy[i] || { x: 50, y: 50 }; const isMe = i === me; const u = ((L.q || {})[lq] || {})[i]; const guest = !!u && String(u).startsWith("g:");
         const hex = isKeeper(pos) ? kitHex(u && !guest ? gkKitOf(u) : "회색") : hexT; const nm = !u ? "빈자리" : guest ? (((e.guests || {})[u.slice(2)] || {}).name || "용병") : nameOf(u);
         return `<span class="spot" style="left:${p.x}%;top:${p.y}%;opacity:${me == null ? .3 : isMe ? 1 : .6};z-index:${isMe ? 2 : 1};gap:4px"><span style="position:relative;display:block;width:72px;height:67px">${jerseyIcon(u ? hex : "rgba(251,247,239,.45)", 72, { bw: isMe ? 3.2 : 2, dash: !u })}${jLabel(pos, u ? onKit(hex) : C.ink)}</span><span style="display:inline-flex;align-items:center;gap:4px;height:24px;box-sizing:border-box;margin-top:-6px;border:2px ${u ? "solid" : "dashed"} ${C.ink};border-radius:12px;padding:0 8px;font-size:12px;font-weight:700;white-space:nowrap;max-width:88px;background:${isMe ? C.ink : u ? C.bg : "rgba(251,247,239,.55)"};color:${isMe ? C.bg : C.ink}">${guest ? `<span aria-hidden="true" style="flex:none;width:16px;height:16px;border-radius:50%;background:${C.ink};color:${C.bg};font-size:12px;font-weight:700;line-height:16px;text-align:center;margin-left:-4px">용</span>` : ""}<span style="overflow:hidden;text-overflow:ellipsis">${isMe ? "나, " : ""}${esc(nm)}</span></span></span>`; }).join("")}
       ${me == null ? `<span class="stamp" style="position:absolute;z-index:5;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-4deg);font-family:'IBM Plex Sans KR';font-size:16px;font-weight:700;white-space:nowrap;padding:8px 16px">이번 쿼터는 쉬어요</span>` : ""}
     </div>
-    <span class="note">${me != null ? lq + "쿼터에는 " + esc(L.formation[me]) + " 자리예요." : lq + "쿼터에는 벤치에서 쉬어요."} 내 자리는 검은 이름표로 진하게, 다른 팀원은 흐리게 보여요. 이름표에 "용" 동그라미가 있으면 용병이에요.</span>
+    <span class="note">${me != null ? lq + "쿼터에는 " + esc(LQ.formation[me]) + " 자리예요." : lq + "쿼터에는 벤치에서 쉬어요."} 내 자리는 검은 이름표로 진하게, 다른 팀원은 흐리게 보여요. 이름표에 "용" 동그라미가 있으면 용병이에요.</span>
   </section>`;
 }
 function mEvent(id) {
@@ -358,7 +344,7 @@ function mEvent(id) {
     return first ? `<button type="button" class="qq off" aria-disabled="true" aria-label="1쿼터는 고를 수 없어요. 처음부터 오면 참석이에요">1Q</button>` : `<button type="button" class="qq${cls}" data-act="mLateQ" data-eid="${esc(e.id)}" data-q="${n}" aria-pressed="${on}" aria-label="${n}쿼터부터 와요${on ? ", 고름" : ""}">${n}Q</button>`; };
   const quarters = v.s === "late" && vs === "open" ? `<div class="qband" role="group" aria-label="몇 쿼터부터 와요"><span class="qbt">몇 쿼터부터 와요? 도착하는 쿼터를 눌러요</span><div class="qbr" style="grid-template-columns:repeat(${qn},minmax(0,1fr))">${Array.from({ length: qn }, (_, i) => qb(i + 1)).join("")}</div></div>` : "";
   const waitBox = w ? `<div role="status" class="box teal" style="flex-direction:row;align-items:center;gap:16px;border-radius:12px;padding:8px 16px"><span style="flex:none;display:flex;flex-direction:column;align-items:center;line-height:1;gap:4px"><span style="font-size:12px;font-weight:700">대기</span><b class="bc" style="font-size:36px;line-height:.9">${w}</b><span style="font-size:12px;font-weight:700">번</span></span><span style="display:flex;flex-direction:column;gap:4px"><b style="font-size:16px">아직 참석이 아니라 대기예요</b><span style="font-size:12px;line-height:1.5">정원 ${a.cap}명이 다 차서 대기 ${w}번으로 기다리고 있어요.</span></span></div>` : "";
-  return `${hdBrand("", "#/schedule")}<div class="body tight">
+  return `${hdBrand(adm ? mngLink("#/manage/" + e.id) : "", "#/schedule")}<div class="body tight">
     ${bigTicket(e, a)}${isPC() ? strip(a) : ""}
     ${isPC() && vs === "open" ? `<div class="dlrow"><span class="tag gray">투표 마감 ${whenText(closeAt(e))}</span>${fineAt(e) < closeAt(e) ? `<span class="tag gray dsh">벌금 ${whenText(fineAt(e))}부터 불참으로 바꾸면 벌금</span>` : ""}</div>` : ""}
     ${myProfile() ? `<section aria-label="내 참석" style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
@@ -368,7 +354,7 @@ function mEvent(id) {
     </section>` : `<div class="box gray"><b>선수 등록을 마치면 투표할 수 있어요</b><a class="btn sm" href="#/me">선수 등록</a></div>`}
     ${mercRow(e, vs)}
     <div style="display:flex;flex-direction:column;gap:16px;padding-top:8px">${isPC() ? "" : strip(a)}${isPlay(e) ? myLineup(e) : ""}</div>
-  </div>${evBar(e, adm)}`;
+  </div>${navBar("일정")}`;
 }
 // 취소된 일정 (59번): 누가, 언제, 왜 취소했는지. 투표는 닫힌다
 export function cancelCard(e, a) {
@@ -380,11 +366,11 @@ export function cancelCard(e, a) {
 }
 function mCanceled(e) {
   const a = att(e); const adm = isAdmin() && viewMode() === "admin";
-  return `${hdBrand("", "#/schedule")}<div class="body tight">
+  return `${hdBrand(adm ? mngLink("#/manage/" + e.id) : "", "#/schedule")}<div class="body tight">
     ${bigTicket(e, a)}
     ${cancelCard(e, a)}
     <span class="note">투표는 닫혔어요. 이 일정은 불참 벌금이 붙지 않고, 기록에도 남지 않아요.</span>
-  </div>${evBar(e, adm)}`;
+  </div>${navBar("일정")}`;
 }
 // 불참 확인 창: 자리를 대기 1번에게 넘기는 경우
 function giveSeatDlg(e, a, nextVote) {

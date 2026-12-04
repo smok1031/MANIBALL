@@ -193,6 +193,9 @@ async function getInvite(tid) {
   const { data: t } = await sb.from("teams").select("invite_code").eq("id", tid).maybeSingle();
   return (t && t.invite_code) || "";
 }
+const VER = {}, BUSY = {}; // 문서마다 마지막으로 아는 서버 시각, 쓰고 있는 수
+const vkey = (c, id) => c + ":" + id;
+const newer = (a, b) => !b || !a || Date.parse(a) >= Date.parse(b);
 function put(c, id, data) {
   if (c === "team" && id === "settings") S.settings = data || {};
   else if (c === "events") S.events[id] = { ...data, id };
@@ -206,6 +209,9 @@ function watch(tid) {
   const onDoc = p => {
     const n = p.new || {}; if (n.team_id !== tid) return;
     if (n.coll === "gone") { const i = n.id.indexOf(":"); const c = n.id.slice(0, i), id = n.id.slice(i + 1); if (c === "member") refreshMembers(); else drop(c, id); render(); return; }
+    const k = vkey(n.coll, n.id);
+    if (BUSY[k] > 0 || !newer(n.updated_at, VER[k])) return; // 내가 쓰는 중이거나 더 오래된 값: 화면을 되돌리지 않는다
+    if (n.updated_at) VER[k] = n.updated_at;
     put(n.coll, n.id, n.data); scheduleRender();
   };
   S.ch = sb.channel("mb-" + tid)
@@ -238,16 +244,23 @@ const MAINT_ERR = () => Object.assign(new Error("maintenance"), { code: "42501" 
 async function setDoc(c, id, data) {
   if (maintLocked()) throw MAINT_ERR();
   const old = clone(getDoc(c, id)); put(c, id, data); scheduleRender();
-  const { error } = await sb.from("docs").upsert({ team_id: S.tid, coll: c, id, data }, { onConflict: "team_id,coll,id" });
-  if (error) { restore(c, id, old); throw error; }
+  const k = vkey(c, id); BUSY[k] = (BUSY[k] || 0) + 1;
+  let res;
+  try { res = await sb.from("docs").upsert({ team_id: S.tid, coll: c, id, data }, { onConflict: "team_id,coll,id" }).select("updated_at"); } finally { BUSY[k]--; }
+  if (res.error) { restore(c, id, old); throw res.error; }
+  const at = Array.isArray(res.data) && res.data[0] && res.data[0].updated_at; if (at && newer(at, VER[k])) VER[k] = at;
 }
 async function patchDoc(c, id, patch) {
   const exists = c === "rsvp" ? !!S.rsvp[id] : c === "events" ? !!S.events[id] : c === "team" ? (id === "settings" || !!D("team")[id]) : !!D(c)[id];
   if (!exists) { await setDoc(c, id, patch); return; }
   if (maintLocked()) throw MAINT_ERR();
   const old = clone(getDoc(c, id)); put(c, id, deepMerge(clone(old) || {}, patch)); scheduleRender();
-  const { data, error } = await sb.rpc("doc_patch", { p_team: S.tid, p_coll: c, p_id: id, p_patch: patch });
-  if (error) { restore(c, id, old); throw error; } if (data && data.data) put(c, id, data.data); scheduleRender();
+  const k = vkey(c, id); BUSY[k] = (BUSY[k] || 0) + 1;
+  let res;
+  try { res = await sb.rpc("doc_patch", { p_team: S.tid, p_coll: c, p_id: id, p_patch: patch }); } finally { BUSY[k]--; }
+  const { data, error } = res;
+  if (error) { restore(c, id, old); throw error; }
+  if (data && data.data && (!data.at || newer(data.at, VER[k]))) { put(c, id, data.data); if (data.at) VER[k] = data.at; } scheduleRender();
 }
 async function delDoc(c, id) { const { error } = await sb.from("docs").delete().eq("team_id", S.tid).eq("coll", c).eq("id", id); if (error) throw error; drop(c, id); }
 const GUARD = { last_admin: "마지막 운영진은 다음 운영진을 정해야 나갈 수 있어요", ask_maniball: "팀 지우기는 매니볼에 요청해 주세요", admin_only: "운영진만 할 수 있어요", slot_taken: "다른 사람이 먼저 자리를 잡았어요", no_ask: "물어본 자리가 없어요. 이미 지났을 수 있어요", too_fast: "너무 빨리 반복하고 있어요. 잠시 뒤에 다시 해 주세요", event_canceled: "취소된 일정이라 바꿀 수 없어요", maintenance: "점검이 곧 시작돼서 저장되지 않았어요. 다시 열리면 한 번 더 눌러 주세요", not_closed: "아직 벌금 기준 시각 전이에요. 투표에서 바로 바꿔 주세요", need_late_cancel: "벌금 기준 시각이 지나서 사유를 남기고 불참으로 바꿔야 해요", mom_self: "MOM은 다른 사람에게만 줄 수 있어요", mom_not_came: "이날 온 사람만 MOM 투표를 할 수 있어요", guest_closed: "지금은 이 경기 용병 신청을 받지 않아요", event_started: "경기가 시작돼서 바꿀 수 없어요", not_going: "참석이나 늦참일 때만 바꿀 수 있어요", need_agree: "벌금에 동의해야 바꿀 수 있어요", admin_only: "운영진만 할 수 있어요", no_request: "이미 처리된 신청이에요", bad_request: "이름을 확인해 주세요", bad_tel: "010으로 시작하는 11자리 번호를 넣어 주세요", request_limit: "가입 신청은 한 번에 5팀까지 남길 수 있어요", vote_closed: "투표가 마감돼서 바꿀 수 없어요", no_event: "지워진 일정이에요", bad_vote: "저장할 수 없는 응답이에요", team_limit: "팀은 한 사람당 5개까지 만들 수 있어요", bad_code: "초대 링크가 바뀌었거나 잘못됐어요. 운영진에게 새 링크를 받아 주세요", mom_locked: "MOM 투표는 한 번만 낼 수 있어요", mom_closed: "MOM 투표 시간이 아니에요", no_player: "팀에 없는 사람이에요", poll_closed: "마감된 설문이에요", no_option: "없는 보기예요", no_poll: "지워진 설문이에요", owner_only: "운영진만 할 수 있어요", bad_inquiry: "평가 내용을 확인해 주세요", kick_denied: "운영진은 팀원만 내보낼 수 있어요", next_not_admin: "다음 운영진은 팀원 중에서 골라 주세요", owner_cannot_leave: "운영진은 다음 운영진을 정해야 나갈 수 있어요", not_self: "나에게는 할 수 없어요", not_allowed: "운영진만 할 수 있어요", owner_has_members: "팀원이 남아 있어요. 팀 설정에서 다음 운영진을 정하고 팀을 나가 주세요" };
@@ -882,6 +895,8 @@ const ZXY = { "4-4-2": [...DEF4, [14, 45], [38, 47], [62, 47], [86, 45], [38, 14
   "3-5-2": [...DEF3, [12, 57], [33, 45], [50, 57], [67, 45], [88, 57], [38, 14], [62, 14]], "3-4-3": [...DEF3, [12, 57], [38, 46], [62, 46], [88, 57], [14, 16], [50, 13], [86, 16]],
   "5-3-2": [...DEF5, [30, 45], [50, 57], [70, 45], [38, 14], [62, 14]], "5-4-1": [...DEF5, [14, 42], [38, 57], [62, 57], [86, 42], [50, 13]] };
 // 라인업 자리 좌표: 기본 배치에 운영진이 끌어 옮긴 자리(L.xy)를 덮는다
+// 쿼터별 배치 저장 (2026-12-04): 저장한 쿼터는 그 쿼터만의 포메이션과 자리(L.qlay[k])를 쓴다. 저장 안 한 쿼터는 함께 쓰는 배치(L.formation, L.xy)
+function qLine(L, k) { const z = L && L.qlay && L.qlay[k]; return z && Array.isArray(z.formation) && z.formation.length ? { ...L, formation: z.formation, xy: z.xy || null } : L; }
 function lineXY(L, formation, fkey) { const xy = spotXY(formation, fkey); if (L && L.xy) Object.entries(L.xy).forEach(([i, p]) => { if (p && formation[i] !== undefined) xy[i] = { x: Number(p[0]) || 50, y: Number(p[1]) || 50 }; }); return xy; }
 // 끌어 옮긴 라인업의 포메이션 이름: 표준과 자리가 같으면 그 이름, 아니면 뒤에서부터 줄마다 센 수 (예: 4-1-3-2). 풋살은 몇 대 몇과 줄 수
 function lineLabel(L, fkey) {
@@ -941,12 +956,12 @@ function vLineup(id) {
   if (!edit && !e.lineupAt && !e.lineupOld) return `${top("라인업", "#/schedule")}<div class="body"><div class="card empty"><b>라인업 준비 중이에요</b><span class="hint">운영진이 라인업을 알리면 여기서 내 출전과 휴식 쿼터를 볼 수 있어요</span></div></div>`; // 운영진이 알리기 전에는 팀원에게 안 보여 준다
   const ps = lineupPlayers(e, side); const qn = QN[sport()]; const k = Math.min(UI.q, qn); const fs = sport() === "futsal"; const a = att(e);
   const nm = u => !u ? "" : u.startsWith("g:") ? (((e.guests || {})[u.slice(2)] || {}).name || "용병") : nameOf(u);
-  const dr = draftOf(e, side); const fkey = (L && L.fkey) || dr.fkey; const fl = L ? L.formation : (edit ? formOf(fkey) || [] : []);
+  const dr = draftOf(e, side); const fkey = (L && L.fkey) || dr.fkey; const LQ = qLine(L, k); const fl = LQ ? LQ.formation : (edit ? formOf(fkey) || [] : []);
   const q = (L && L.q && L.q[k]) || {}; const bench = ps.filter(p => !Object.values(q).includes(p.uid)); const pOf = u => ps.find(p => p.uid === u);
   const pinned = (u, pos) => !!u && dr.pins.some(x => x.u === u && x.pos === pos && x.qs.includes(k));
   const cnt = {}; if (L) Object.values(L.q || {}).forEach(r => Object.values(r).forEach(u => { cnt[u] = (cnt[u] || 0) + 1; }));
   const played = u => Array.from({ length: qn }, (_, i) => Object.values((L && L.q && L.q[i + 1]) || {}).includes(u));
-  const xy = lineXY(L, fl, fkey); const sel = edit && UI.sel != null && fl[UI.sel] ? UI.sel : null;
+  const xy = lineXY(LQ, fl, fkey); const sel = edit && UI.sel != null && fl[UI.sel] ? UI.sel : null;
   const mineAt = n => { const r = (L && L.q && L.q[n]) || {}; const j = Object.keys(r).find(x => r[x] === S.uid); return j != null ? Number(j) : null; };
   const myI = mineAt(k); const inLine = !!pOf(S.uid);
   const mtag = i => { const p = xy[i]; const me = myI === i;
@@ -1785,7 +1800,7 @@ function curLineup(e, side) { return (S.form.lineup && S.form.lineupFor === e.id
 function vRest(id) {
   const e = S.events[id]; if (!e || !(isAdmin() && viewMode() === "admin")) return vLineup(id); const side = e.type === "scrim" ? UI.side : "main"; const L = curLineup(e, side); const qn = QN[sport()];
   const ps = lineupPlayers(e, side); const cnt = {}; if (L) Object.values(L.q || {}).forEach(q => Object.values(q).forEach(u => { cnt[u] = (cnt[u] || 0) + 1; }));
-  const posOf = (u, k) => { const q = (L && L.q && L.q[k]) || {}; const i = Object.keys(q).find(x => q[x] === u); return i != null ? L.formation[i] : ""; };
+  const posOf = (u, k) => { const q = (L && L.q && L.q[k]) || {}; const i = Object.keys(q).find(x => q[x] === u); return i != null ? qLine(L, k).formation[i] : ""; };
   return `${top("휴식표", "#/lineup/" + id)}<div class="body"><div class="card" style="overflow-x:auto;padding:12px"><table style="border-collapse:collapse;width:100%;font-size:12px;text-align:center"><thead><tr><th style="text-align:left;padding:8px">선수</th>${Array.from({ length: qn }, (_, i) => `<th style="padding:8px">${i + 1}Q</th>`).join("")}<th style="padding:8px">출전</th></tr></thead><tbody>
     ${ps.slice().sort((x, y) => (cnt[y.uid] || 0) - (cnt[x.uid] || 0)).map(p => `<tr style="border-top:1px solid #F3F4F6;${p.uid === S.uid ? "font-weight:900" : ""}"><td style="text-align:left;padding:8px 8px;white-space:nowrap">${esc(p.name)}</td>${Array.from({ length: qn }, (_, i) => { const ps2 = posOf(p.uid, i + 1); return `<td style="padding:4px"><span style="display:inline-block;min-width:34px;border-radius:8px;padding:4px 4px;font-size:12px;font-weight:700;${ps2 ? "background:#DCFCE7;color:#166534" : "background:#F3F4F6;color:#9CA3AF"}">${ps2 || "휴식"}</span></td>`; }).join("")}<td><b>${cnt[p.uid] || 0}</b></td></tr>`).join("")}
   </tbody></table></div><span class="hint">쿼터마다 ${L ? L.formation.length : 0}명이 뛰어요. ${sport() === "futsal" ? "골레이로" : "GK"}는 계속 뛰고, 나머지는 고르게 쉬되 연달아 쉬지 않게 짜요.</span></div>`;
@@ -1793,4 +1808,4 @@ function vRest(id) {
 
 // member.js와 admin.js가 같이 쓰는 것
 onPCChange(() => render());
-export { myMom, lineXY, lineLabel, momDlText, recHidden, jLabel, FUT_FM, futOf, futDef, futDesc, MBRAND, held, attended, checkTaken, KITS, isKit, kitHex, onKit, teamKit, kitClash, recKitFor, kitSideOf, gkKitOf, JPATH, jerseyIcon, kitPicker, PICK, fitOf, isCanceled, isDemo, maintLocked, scheduleRender, backHref, delDoc, FUTSAL_N, loadReqs, ls, APP, route, viewMode, fineAt, fineNow, fineText, lateCancel, spotXY, delSheet, curLineup, lineupPlayers, draftOf, formOf, autoLineup, FORMS, FORM_DESC, applyFix, qText, rowsOf, loadTeam, enter, showTeams, inviteUrl, policyFromForm as polFromForm, posFix, profileOf, refreshTally, hmK, promotedAt, ampm, closeAt, voteTimeOf, voteDaysOf, $, D, KIT, LOGO, POS, QN, ROLE, S, UI, att, cameTo, canKick, closeSheet, closeText, confirmBox, dotDate, esc, evName, evStart, eventCard, fail, feeMode, finesOf, guestReqs, guestsOf, ini, isAdmin, isPlay, jersey, joinedOf, lateRow, mLabel, md, momClosed, momDeadline, momOpen, momWinners, monthsList, myProfile, myUv, myVote, nameOf, nav, noticeCard, noticesList, paidOf, parseRoster, past, patchDoc, people, qs, refreshMembers, remindInfo, render, ruleAmt, ruleKind, sb, scrimReady, setDoc, setView, sheet, sport, started, syncMyDues, toast, todayStr, top, uid36, unclaimed, upcoming, voteRow, voteState, wd, won, ym };
+export { qLine, myMom, lineXY, lineLabel, momDlText, recHidden, jLabel, FUT_FM, futOf, futDef, futDesc, MBRAND, held, attended, checkTaken, KITS, isKit, kitHex, onKit, teamKit, kitClash, recKitFor, kitSideOf, gkKitOf, JPATH, jerseyIcon, kitPicker, PICK, fitOf, isCanceled, isDemo, maintLocked, scheduleRender, backHref, delDoc, FUTSAL_N, loadReqs, ls, APP, route, viewMode, fineAt, fineNow, fineText, lateCancel, spotXY, delSheet, curLineup, lineupPlayers, draftOf, formOf, autoLineup, FORMS, FORM_DESC, applyFix, qText, rowsOf, loadTeam, enter, showTeams, inviteUrl, policyFromForm as polFromForm, posFix, profileOf, refreshTally, hmK, promotedAt, ampm, closeAt, voteTimeOf, voteDaysOf, $, D, KIT, LOGO, POS, QN, ROLE, S, UI, att, cameTo, canKick, closeSheet, closeText, confirmBox, dotDate, esc, evName, evStart, eventCard, fail, feeMode, finesOf, guestReqs, guestsOf, ini, isAdmin, isPlay, jersey, joinedOf, lateRow, mLabel, md, momClosed, momDeadline, momOpen, momWinners, monthsList, myProfile, myUv, myVote, nameOf, nav, noticeCard, noticesList, paidOf, parseRoster, past, patchDoc, people, qs, refreshMembers, remindInfo, render, ruleAmt, ruleKind, sb, scrimReady, setDoc, setView, sheet, sport, started, syncMyDues, toast, todayStr, top, uid36, unclaimed, upcoming, voteRow, voteState, wd, won, ym };
