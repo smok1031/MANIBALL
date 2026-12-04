@@ -65,13 +65,13 @@ const NAVI = {
   운영: `<path d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"></path>`,
 };
 let lastTab = "";
-export function navBar(on) {
+export function navBar(on, top = "") {
   const t = isAdmin() && viewMode() === "admin" ? TABS : TABS.filter(x => x[2] !== "ops");
   const cu = chatUnread();
   const cur = TABS.find(x => x[1] === on); if (cur) setSec(cur[2]);
   const lift = lastTab && lastTab !== on; lastTab = on;
   if (isPC()) return ""; // PC는 왼쪽 메뉴를 쓴다
-  return `<div class="navw"><nav class="nav" aria-label="하단 메뉴">${t.map(([h, l]) => `<a href="${h}"${on === l ? ` aria-current="page"${lift ? ' class="lift"' : ""}` : ""}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NAVI[l]}</svg><span>${l}</span>${l === "대화" && cu ? `<i class="nb" aria-label="안 읽은 글 ${cu}개">${cu > 99 ? "99+" : cu}</i>` : ""}</a>`).join("")}</nav></div>`;
+  return `<div class="navw">${top}<nav class="nav" aria-label="하단 메뉴">${t.map(([h, l]) => `<a href="${h}"${on === l ? ` aria-current="page"${lift ? ' class="lift"' : ""}` : ""}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NAVI[l]}</svg><span>${l}</span>${l === "대화" && cu ? `<i class="nb" aria-label="안 읽은 글 ${cu}개">${cu > 99 ? "99+" : cu}</i>` : ""}</a>`).join("")}</nav></div>`;
 }
 // 머리: 뒤로가 있는 화면
 export function hd(title, back, opts = {}) {
@@ -85,6 +85,13 @@ export const hdTab = (title, right = "") => `<header class="hd" style="padding:0
 export const hdBrand = (right = "", back = "", drop = false) => `<header class="hd">${back ? `<a class="ib" href="${esc(back)}" aria-label="뒤로">${IC.back}</a>` : ""}${drop
   ? `<button type="button" class="brand tmsw" data-act="teamDrop" aria-expanded="false" aria-label="팀 바꾸기, 지금 ${esc(S.team ? S.team.name : "")}">${teamLogo(32)}<b>${esc(S.team ? S.team.name : "")}</b><span aria-hidden="true" style="flex:none;width:24px;height:24px;box-sizing:border-box;border:2px solid ${C.ink};border-radius:7px;background:${C.white};display:inline-flex;align-items:center;justify-content:center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="${C.ink}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span></button>`
   : `<span class="brand">${teamLogo(32)}<b>${esc(S.team ? S.team.name : "")}</b></span>`}${right}</header>`;
+// 운영진 메뉴 (2026-12-04 B안): 일정 화면 하단 메뉴 바로 위에 고정한 노란 줄. 운영진에게만 보인다.
+// items: [{ href } 또는 { act, data }, label]. 휴대폰은 navBar의 top으로, PC는 오른쪽 칸 아래에 붙인다
+export function admBar(items, title = "") {
+  const it = items.filter(Boolean);
+  const b = ([o, l]) => o.href ? `<a class="admi" href="${esc(o.href)}">${esc(l)}</a>` : `<button type="button" class="admi" data-act="${esc(o.act)}" ${o.data || ""}>${esc(l)}</button>`;
+  return `<nav class="admb" aria-label="운영진 메뉴${title ? ", " + esc(title) : ""}" style="--n:${it.length}"><span class="admt">${IC.sliders}운영진만 보여요</span>${title ? `<span class="admh">${esc(title)}</span>` : ""}${it.map(b).join("")}</nav>`;
+}
 export const mngBtn = (act, extra = "") => `<button type="button" class="mng" data-act="${act}" aria-label="일정 관리" title="일정 관리"${extra}>${IC.sliders}</button>`;
 // 줄 버튼 (아이콘, 제목, 설명, 오른쪽)
 export function lrow({ href, act, data = "", icon, tone, title, sub, right, big, danger, attrs = "" }) {

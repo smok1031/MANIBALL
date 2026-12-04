@@ -391,7 +391,7 @@ function schedSheet() {
   sheet(`<div class="spread"><h3>일정 관리</h3><span class="note">운영진만 보여요</span></div>
     ${row("#/new", IC.plus, "orange", "일정 올리기", "올리면 팀원에게 알림이 가요")}
     ${ready.length ? ready.map(e => { const a = att(e); return row("#/scrim/" + e.id, IC.split, "green", "내전 정하기", `${md(e.date)} ${wd(e.date)} 상대 미정, ${a.in + a.wait.length}명 모였어요`, `<span class="tag orange">결정 필요</span>`); }).join("") : row("", IC.split, "green", "내전 정하기", `상대 미정 일정에 ${pol("scrimMin")}명이 모이면 열려요`, "", true)}
-    <span class="note">한 경기의 명단, 라인업, 출석, 용병은 그 경기를 열고 관리를 눌러요.</span>
+    <span class="note">한 경기의 명단, 라인업, 출석, 용병은 그 경기를 열고 아래 운영진 메뉴에서 골라요.</span>
     <button class="btn block" data-act="closeSheet">닫기</button>`);
 }
 // 운영 도구 카드. danger: 되돌리기 어려운 일(경기 취소, 일정 지우기)은 흰 바탕에 위험 색 글자(.btn.danger와 같은 규칙)

@@ -7,7 +7,7 @@ import { hd, hdTab, empty, initial, navBar } from "./ui.js";
 import { isPC } from "./pc.js";
 
 export const CH = { rows: {}, tid: "", loading: false, loaded: false, missing: false, tab: "up", sending: false, stick: false, last: "", merc: null, xload: "", xbusy: false,
-  room: "", pick: [], more: false, inv: null, pv: null, urls: {}, signing: false };
+  room: "", pick: [], more: false, inv: null, kick: null, pv: null, urls: {}, signing: false };
 const LIMIT = 2000;
 const VS = { yes: "참석", late: "늦참", no: "불참" };
 const H24 = 864e5;
@@ -92,18 +92,20 @@ function rd(key) {
 const msgsAll = d => Object.values(CH.rows).filter(r => r.team_id === d.team && r.room === d.room).sort((a, b) => a.id - b.id);
 // 일정 방에 내가 있는지: 운영진, 정원 안 참석과 늦참, 운영진이 초대한 사람. 나간 사람은 나가기 전 글까지만 본다
 const invRow = d => { const r = msgsAll(d).filter(x => x.user_id === S.uid && (x.kind === "inv" || x.kind === "left")).pop(); return r && r.kind === "inv" ? r : null; };
-const inRoomNow = d => isAdmin() || [...att(d.e).yes, ...att(d.e).late].some(x => x.uid === S.uid) || !!invRow(d);
+// 내보냄 (2026-12-04): 마지막 내보냄 뒤에 다시 초대받지 않았으면 내보내진 상태 (서버 chat_kick_at과 같다)
+const kickRowOf = (d, u) => { const r = msgsAll(d).filter(x => x.user_id === u && (x.kind === "kick" || x.kind === "inv")).pop(); return r && r.kind === "kick" ? r : null; };
+const inRoomNow = d => isAdmin() || (!kickRowOf(d, S.uid) && ([...att(d.e).yes, ...att(d.e).late].some(x => x.uid === S.uid) || !!invRow(d)));
 function cutOf(d) {
   if (d.kind !== "ev") return Infinity;
   if (inRoomNow(d)) return Infinity;
-  const lf = msgsAll(d).filter(r => r.kind === "left" && r.user_id === S.uid).pop();
+  const lf = msgsAll(d).filter(r => (r.kind === "left" || r.kind === "kick") && r.user_id === S.uid).pop();
   return lf ? lf.id : -1;
 }
 const msgsOf = d => { const c = cutOf(d); return c < 0 ? [] : msgsAll(d).filter(r => r.id <= c); };
 const writableTime = e => isOpen(e);
 // 팀 방: 전체 대화방과 운영진 대화방 (일정과 상관없이 늘 열려 있음)
 const teamRoom = d => d.kind === "all" || d.kind === "ops";
-const canWrite = d => d.kind === "all" ? true : d.kind === "ops" ? isAdmin() : d.kind === "match" ? !isCanceled(d.e) && datedUp(d.e) : isOpen(d.e) && (d.kind === "merc" || inRoomNow(d));
+const canWrite = d => d.kind === "all" ? true : d.kind === "ops" ? isAdmin() : d.kind === "match" ? !isCanceled(d.e) && datedUp(d.e) : isOpen(d.e) && (d.kind === "merc" ? !kickRowOf(d, S.uid) : inRoomNow(d));
 
 // 읽은 자리: 이 기기에 방마다 마지막으로 본 글 번호를 둔다
 let READ = null, READ_K = "";
@@ -179,8 +181,8 @@ function listInner(cur) {
     const e = d.e; const ms = msgsOf(d); const u = unreadOf(d);
     const locked = d.kind !== "match" && isLocked(e); const cx = isCanceled(e);
     const outside = d.kind === "ev" && !locked && !cx && !inRoomNow(d);
-    const left = outside && cutOf(d) >= 0;
-    const goes = !locked && !cx && !outside && ended(e);
+    const left = (outside && cutOf(d) >= 0) || (d.kind === "merc" && !!kickRowOf(d, S.uid));
+    const goes = !locked && !cx && !outside && !left && ended(e);
     const sub = locked ? `대화방은 ${hmT(openAt(e))}에 열려요` : outside && !left ? "참석한 사람만 있는 방이에요" : lastLine(d, ms) || (cx ? "글이 없어요" : "아직 글이 없어요. 먼저 말을 걸어 보세요.");
     const chip = locked ? "열리기 전" : left ? "나감" : outside ? "참석 전" : cx ? "취소" : "";
     const right = `<span>${locked ? md(e.date) : whenOf(ms)}</span><span class="row">${muteOf(k)}${u.at ? `<span class="cha" aria-hidden="true">@</span>` : ""}${u.n ? `<span class="chn" aria-hidden="true">${u.n > 99 ? "99+" : u.n}</span>` : ""}${chip ? `<span class="chx">${chip}</span>` : ""}</span>`;
@@ -229,7 +231,7 @@ const mercN = e => Object.values(e.guests || {}).filter(g => g && g.inCap).lengt
 // 방 내용 (휴대폰은 화면 전체, PC는 오른쪽 칸)
 function roomInner(d, pc) {
   const e = d.e; CH.last = d.key;
-  if (CH.room !== d.key) { CH.room = d.key; dropPick(); CH.more = false; CH.inv = null; CH.pv = null; }
+  if (CH.room !== d.key) { CH.room = d.key; dropPick(); CH.more = false; CH.inv = null; CH.kick = null; CH.pv = null; }
   const adm = adminView() && d.team === S.tid && d.kind !== "match";
   const ms = msgsOf(d);
   if (ms.length) markRead(d.key, ms[ms.length - 1].id);
@@ -240,8 +242,9 @@ function roomInner(d, pc) {
   const writable = canWrite(d) && !CH.missing;
   const cx = e && isCanceled(e);
   const outside = d.kind === "ev" && !locked && !cx && !inRoomNow(d);
-  const left = outside && cutOf(d) >= 0;
-  const goes = !!e && !teamRoom(d) && !locked && !cx && !outside && ended(e);
+  const kicked = !adm && (d.kind === "ev" || d.kind === "merc") && !!kickRowOf(d, S.uid);
+  const left = (outside && cutOf(d) >= 0) || (d.kind === "merc" && kicked);
+  const goes = !!e && !teamRoom(d) && !locked && !cx && !outside && !left && ended(e);
   // 방 위 티켓
   let tk = "", people = "";
   if (d.kind === "ops") {
@@ -290,6 +293,7 @@ function roomInner(d, pc) {
       const it = { t: r.created_at, names: [esc(r.name)], by: esc(r.body || "운영진"), sys: "-" }; r._inv = it;
       items.push(it); return;
     }
+    if (r.kind === "kick") { items.push({ t: r.created_at, sys: `${esc(r.body || "운영진")}님이 ${esc(r.name)}님을 대화방에서 내보냈어요.` }); return; }
     if (r.kind === "merc") { items.push({ t: r.created_at, sys: `${esc(r.name)}님이 용병으로 들어왔어요${r.body ? " (" + esc(r.body) + ")" : ""}. 들어온 뒤의 대화만 보여요.` }); return; }
     items.push({ t: r.created_at, r });
   });
@@ -326,16 +330,16 @@ function roomInner(d, pc) {
   const bodyEmpty = CH.missing ? `<span class="chsys">대화를 준비하고 있어요. 서버 준비가 끝나면 바로 쓸 수 있어요.</span>` : !CH.loaded ? `<div class="loading">불러오는 중이에요</div>` : "";
   const draft = S.form && typeof S.form.chat === "string" ? S.form.chat : "";
   const pick = CH.pick || [];
-  const closedText = left ? "<b>불참으로 바꿔서 이 방에서 나갔어요.</b> 나가기 전 대화까지만 보이고, 새 글은 안 와요. 다시 들어와야 하면 운영진이 초대해 줄 수 있어요." : locked ? `${hmT(openAt(e))}에 열려요. 그 전에는 전체 대화방에서 이야기해요.` : outsideOpen ? "참석한 사람만 쓸 수 있어요." : cx ? "취소된 일정이라 읽기만 할 수 있어요." : "경기가 끝나 읽기만 할 수 있어요.";
+  const closedText = kicked ? `<b>운영진이 이 방에서 내보냈어요.</b> 나가기 전 대화까지만 보이고, 새 글은 안 와요. ${d.kind === "merc" ? "용병 참가는" : "참석 투표는"} 그대로예요. 다시 들어와야 하면 운영진이 초대해 줄 수 있어요.` : left ? "<b>불참으로 바꿔서 이 방에서 나갔어요.</b> 나가기 전 대화까지만 보이고, 새 글은 안 와요. 다시 들어와야 하면 운영진이 초대해 줄 수 있어요." : locked ? `${hmT(openAt(e))}에 열려요. 그 전에는 전체 대화방에서 이야기해요.` : outsideOpen ? "참석한 사람만 쓸 수 있어요." : cx ? "취소된 일정이라 읽기만 할 수 있어요." : "경기가 끝나 읽기만 할 수 있어요.";
   const picks = pick.length ? `<div class="chpk"><div class="chpkl" role="list" aria-label="보낼 사진">${pick.map((p, j) => `<span role="listitem" class="chpki"><img src="${esc(p.url)}" alt="보낼 사진 ${j + 1}"><button type="button" data-act="chatPhDel" data-i="${j}" aria-label="${j + 1}번째 사진 빼기"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FBF7EF" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></span>`).join("")}</div><span class="hint">사진 ${pick.length}장, 한 번에 ${MAXPH}장까지 보내요. 큰 사진은 줄여서 올려요</span></div>` : "";
   const foot = writable
     ? `<div class="chc">${picks}<div class="row"><label class="chphb"><input type="file" id="chatPh" accept="image/*" multiple class="sr" aria-label="사진 올리기, 한 번에 ${MAXPH}장까지"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#121110" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4.5h16a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1zM3 16l5-5 4 4 3-3 6 6"></path><circle cx="15.5" cy="9" r="1.6"></circle></svg></label><label for="chatIn" class="sr">메시지</label><textarea id="chatIn" data-bind="chat" rows="1" maxlength="1000" placeholder="${pick.length ? "사진에 붙일 말 (없어도 돼요)" : "메시지  @이름으로 부르기"}">${esc(draft)}</textarea><button type="button" class="chs" data-act="chatSend" data-room="${esc(d.key)}" aria-disabled="${!draft.trim() && !pick.length || !!CH.sending}">${CH.sending ? "보내는 중" : "보내기"}</button></div></div>`
     : `<div class="chclosed"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#121110" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg><span>${closedText}</span></div>`;
   if (CH.stick) { CH.stick = false; setTimeout(toBottom, 0); }
   const tagL = d.kind === "ops" ? "운영진 대화방" : d.kind === "all" ? "전체 대화방" : d.kind === "match" ? "매칭 방" : d.kind === "merc" ? "용병으로 간 방" : "일정 방";
-  const bell = left || outside ? "" : bellBtn(d.key);
+  const bell = left || outside || kicked ? "" : bellBtn(d.key);
   const canInv = canInvite(d);
-  const more = canInv ? `<span class="chmw"><button type="button" class="chmore" data-act="chatMore" aria-label="방 메뉴" aria-haspopup="menu" aria-expanded="${!!CH.more}"><svg width="22" height="22" viewBox="0 0 24 24" fill="#121110" aria-hidden="true"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg></button>${CH.more ? `<div class="chmenu" role="menu" aria-label="방 메뉴"><button type="button" role="menuitem" data-act="chatInvOpen"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#121110" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 3 17.5V19M9 10.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 8v6M16 11h6"></path></svg>대화상대 초대</button></div>` : ""}</span>` : "";
+  const more = canInv ? `<span class="chmw"><button type="button" class="chmore" data-act="chatMore" aria-label="방 메뉴" aria-haspopup="menu" aria-expanded="${!!CH.more}"><svg width="22" height="22" viewBox="0 0 24 24" fill="#121110" aria-hidden="true"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg></button>${CH.more ? `<div class="chmenu" role="menu" aria-label="방 메뉴"><button type="button" role="menuitem" data-act="chatInvOpen"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#121110" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 3 17.5V19M9 10.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 8v6M16 11h6"></path></svg>대화상대 초대</button><button type="button" role="menuitem" data-act="chatKickOpen"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#121110" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 3 17.5V19M9 10.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 11h6"></path></svg>대화상대 내보내기</button></div>` : ""}</span>` : "";
   const head = pc ? `<header class="pch"><span class="tag" aria-hidden="true">${tagL}</span><span class="chpt"><b>${esc(d.title)}</b><span>${esc(people)}</span></span>${bell}${more}</header>` : hd(d.title, "#/chat", { sub: people, right: `<span class="chhr">${bell}${more}</span>` });
   return `${head}${tk}<div class="chlog" aria-label="${esc(d.title)} 대화" aria-live="polite">${intro}${bodyEmpty}${log}</div>${foot}`;
 }
@@ -442,18 +446,41 @@ const dropPick = () => { (CH.pick || []).forEach(p => { try { URL.revokeObjectUR
 
 /* ===================== 대화상대 초대 (운영진, 열린 일정 방) ===================== */
 const canInvite = d => d.kind === "ev" && adminView() && d.team === S.tid && isOpen(d.e) && !CH.missing;
-function invCands(d) {
-  const e = d.e; const a = att(e);
-  const inCap = new Set([...a.yes, ...a.late].map(x => x.uid));
+// 지금 방에 있는 팀원인지 (서버 in_room과 같다): 내보내지지 않았고, 정원 안 참석과 늦참이거나 초대받은 사람
+function roomU(d) {
+  const a = att(d.e); const inCap = new Set([...a.yes, ...a.late].map(x => x.uid));
   const ms = msgsAll(d);
   const lastOfU = u => ms.filter(x => x.user_id === u && (x.kind === "inv" || x.kind === "left")).pop();
-  return S.members.filter(m => m.role === "member" && !inCap.has(m.user_id) && !((lastOfU(m.user_id) || {}).kind === "inv")).map(m => {
+  return u => !kickRowOf(d, u) && (inCap.has(u) || (lastOfU(u) || {}).kind === "inv");
+}
+// 다른 팀에서 온 용병 (이 경기에 확정된 사람)
+const mercsOf = e => Object.values((e && e.guests) || {}).filter(g => g && g.ext && g.ext.uid && g.inCap).map(g => ({ uid: String(g.ext.uid), name: g.name || "용병", pos: g.pos || "" }));
+function invCands(d) {
+  const e = d.e; const a = att(e); const inR = roomU(d);
+  const ms = msgsAll(d);
+  const mem = S.members.filter(m => m.role === "member" && !inR(m.user_id)).map(m => {
     const v = (((S.rsvp[m.user_id] || {}).ev || {})[e.id]) || {}; const w = a.wait.findIndex(x => x.uid === m.user_id);
     const wasIn = ms.some(x => x.kind === "left" && x.user_id === m.user_id);
     const lc = (e.lateCancel || {})[m.user_id];
-    const sub = w >= 0 ? `대기 ${w + 1}번` : v.s === "no" ? (wasIn ? "불참으로 바꿔서 나갔어요" : "불참" + (lc && lc.reason ? ", " + lc.reason : "")) : "투표 안 함";
+    const sub = kickRowOf(d, m.user_id) ? "운영진이 내보냈어요" : w >= 0 ? `대기 ${w + 1}번` : v.s === "no" ? (wasIn ? "불참으로 바꿔서 나갔어요" : "불참" + (lc && lc.reason ? ", " + lc.reason : "")) : "투표 안 함";
     return { uid: m.user_id, name: m.display_name || "이름 없음", sub };
   });
+  const mer = mercsOf(e).filter(g => !S.members.some(m => m.user_id === g.uid) && kickRowOf(d, g.uid)).map(g => ({ uid: g.uid, name: g.name, sub: `용병${g.pos ? ", " + g.pos : ""}, 운영진이 내보냈어요` }));
+  return mem.concat(mer);
+}
+/* ===================== 대화상대 내보내기 (운영진, 열린 일정 방, 2026-12-04) =====================
+   잘못 초대한 사람 등을 이 방에서만 내보낸다. 참석 투표와 라인업은 그대로, 운영진은 내보낼 수 없다 */
+function kickCands(d) {
+  const e = d.e; const a = att(e); const inR = roomU(d);
+  const ms = msgsAll(d);
+  const mem = S.members.filter(m => m.role === "member" && inR(m.user_id)).map(m => {
+    const v = (((S.rsvp[m.user_id] || {}).ev || {})[e.id]) || {};
+    const byInv = !a.yes.some(x => x.uid === m.user_id) && !a.late.some(x => x.uid === m.user_id);
+    const sub = byInv ? `초대로 들어왔어요, ${v.s === "no" ? "불참" : v.s ? "대기" : "투표 안 함"}` : v.s === "late" ? `늦참${v.q ? " " + v.q + "Q부터" : ""}` : "참석";
+    return { uid: m.user_id, name: m.display_name || "이름 없음", sub, inv: byInv };
+  }).sort((x, y) => (y.inv ? 1 : 0) - (x.inv ? 1 : 0));
+  const mer = mercsOf(e).filter(g => !S.members.some(m => m.user_id === g.uid) && !kickRowOf(d, g.uid) && ms.some(x => x.kind === "merc" && x.user_id === g.uid)).map(g => ({ uid: g.uid, name: g.name, sub: `용병${g.pos ? ", " + g.pos : ""}` }));
+  return mem.concat(mer);
 }
 // 방 위에 뜨는 것: 대화상대 초대, 사진 크게 보기
 function sheets(d) {
@@ -464,6 +491,14 @@ function sheets(d) {
     out += `<button type="button" class="chov" data-act="chatInvClose" aria-label="닫기" tabindex="-1"></button><section class="chsheet" role="dialog" aria-modal="true" aria-labelledby="chInvT"><span class="hw"><h2 id="chInvT">대화상대 초대</h2><span>이 방에 없는 팀원이에요. 초대하면 방에 들어와 대화를 볼 수 있어요. 참석 투표는 바뀌지 않아요.</span></span>
       <div class="chinl" role="group" aria-labelledby="chInvT">${list.map(c => { const on = !!pk[c.uid]; return `<button type="button" role="checkbox" aria-checked="${on}" class="chinv${on ? " on" : ""}" data-act="chatInvPick" data-u="${esc(c.uid)}"><span class="cav" aria-hidden="true">${esc(initial(c.name))}</span><span class="t"><b>${esc(c.name)}</b><span>${esc(c.sub)}</span></span><span class="bx" aria-hidden="true">${on ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#121110" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>` : ""}</span></button>`; }).join("") || `<span class="chine">초대할 팀원이 없어요. 모두 이 방에 있어요.</span>`}</div>
       <button type="button" class="chinvs" data-act="chatInvSend" aria-disabled="${!n || !!CH.inv.busy}">${CH.inv.busy ? "초대하는 중" : n ? n + "명 초대하기" : "초대할 사람을 골라 주세요"}</button></section>`;
+  }
+  if (CH.kick && CH.kick.key === d.key && canInvite(d)) {
+    const K = CH.kick; const w = K.who;
+    out += `<button type="button" class="chov" data-act="chatKickClose" aria-label="닫기" tabindex="-1"></button><section class="chsheet" role="dialog" aria-modal="true" aria-labelledby="chKickT">${w
+      ? `<span class="hw"><h2 id="chKickT">${esc(w.name)}님을 내보낼까요?</h2><span class="chkn">내보내면 이 방의 새 글이 가지 않고, 내보냈다는 안내가 방에 남아요. 다시 들어와야 하면 대화상대 초대로 넣을 수 있어요.</span></span>
+        <div class="chkc"><button type="button" class="chkk" data-act="chatKickBack">그대로 두기</button><button type="button" class="chkg" data-act="chatKickGo" aria-disabled="${!!K.busy}">${K.busy ? "내보내는 중" : "내보내기"}</button></div>`
+      : `<span class="hw"><h2 id="chKickT">대화상대 내보내기</h2><span>이 방에서만 나가요. 참석 투표와 라인업은 그대로예요. 운영진은 내보낼 수 없어요.</span></span>
+        <div class="chinl" role="list" aria-labelledby="chKickT">${kickCands(d).map(c => `<div role="listitem" class="chkr"><span class="cav" aria-hidden="true">${esc(initial(c.name))}</span><span class="t"><b>${esc(c.name)}</b><span>${esc(c.sub)}</span></span><button type="button" class="chkb" data-act="chatKickPick" data-u="${esc(c.uid)}" aria-label="${esc(c.name)}님 내보내기">내보내기</button></div>`).join("") || `<span class="chine">내보낼 수 있는 사람이 없어요.</span>`}</div>`}</section>`;
   }
   if (CH.pv) {
     const r = CH.rows[CH.pv.id]; const list = r && !r.hidden && Array.isArray(r.photos) ? r.photos : [];
@@ -479,16 +514,16 @@ function sheets(d) {
 }
 // 열린 창은 Esc로 닫는다
 document.addEventListener("keydown", ev => {
-  if (ev.key !== "Escape" || !(CH.pv || CH.inv || CH.more)) return;
-  CH.pv = null; CH.inv = null; CH.more = false; render();
+  if (ev.key !== "Escape" || !(CH.pv || CH.inv || CH.kick || CH.more)) return;
+  CH.pv = null; CH.inv = null; CH.kick = null; CH.more = false; render();
 });
 
 function chatFail(err) {
   const m = String((err && (err.message || err.details)) || err || "");
-  const M = { not_in_room: "참석한 사람만 이 방에 쓸 수 있어요", room_closed: "지금은 이 방에 쓸 수 없어요", too_fast: "너무 빨리 보내고 있어요. 5초 뒤에 보내 주세요", bad_body: "1000자까지 보낼 수 있어요", bad_photos: "사진을 다시 골라 주세요", not_allowed: "남의 글은 운영진만 가릴 수 있어요", no_room: "없는 일정이에요", not_member: "이 팀 사람만 쓸 수 있어요", no_msg: "없는 글이에요", admin_only: "운영진만 초대할 수 있어요", bad_users: "초대할 사람을 골라 주세요" };
+  const M = { not_in_room: "참석한 사람만 이 방에 쓸 수 있어요", room_closed: "지금은 이 방에 쓸 수 없어요", too_fast: "너무 빨리 보내고 있어요. 5초 뒤에 보내 주세요", bad_body: "1000자까지 보낼 수 있어요", bad_photos: "사진을 다시 골라 주세요", not_allowed: "남의 글은 운영진만 가릴 수 있어요", no_room: "없는 일정이에요", not_member: "이 팀 사람만 쓸 수 있어요", no_msg: "없는 글이에요", admin_only: "운영진만 할 수 있어요", bad_users: "초대할 사람을 골라 주세요", not_kickable: "운영진은 내보낼 수 없어요" };
   const k = Object.keys(M).find(x => m.includes(x));
   if (k) { toast(M[k]); return; }
-  if (/chat_send|chat_hide|chat_invite|function .* does not exist|schema cache/i.test(m)) { toast("대화를 준비하고 있어요. 잠시 뒤에 다시 해 주세요"); return; }
+  if (/chat_send|chat_hide|chat_invite|chat_kick|function .* does not exist|schema cache/i.test(m)) { toast("대화를 준비하고 있어요. 잠시 뒤에 다시 해 주세요"); return; }
   fail(err);
 }
 // 이 방의 새 글을 바로 받아 온다 (실시간이 늦을 때)
@@ -573,6 +608,22 @@ export const CHACT = {
     try { await pull(d); } catch (e) { /* 실시간으로 곧 들어온다 */ }
     CH.stick = true; render();
     toast(`${list.map(c => c.name).join(", ")}님을 초대했어요`);
+  },
+  chatKickOpen: () => { CH.more = false; CH.kick = { key: CH.room, who: null }; render(); setTimeout(() => { const b = document.querySelector(".chsheet .chkb"); if (b) b.focus(); }, 0); },
+  chatKickClose: () => { CH.kick = null; CH.more = false; render(); },
+  chatKickBack: () => { if (!CH.kick) return; CH.kick.who = null; render(); },
+  chatKickPick: t => { const d = CH.kick && rd(CH.kick.key); if (!d) return; const c = kickCands(d).find(x => x.uid === t.dataset.u); if (!c) return; CH.kick.who = { uid: c.uid, name: c.name }; render(); setTimeout(() => { const b = document.querySelector(".chsheet .chkk"); if (b) b.focus(); }, 0); },
+  chatKickGo: async () => {
+    const K = CH.kick; const d = K && rd(K.key); if (!d || !K.who || K.busy) return;
+    if (maintLocked()) { fail(new Error("maintenance")); return; }
+    K.busy = true; render();
+    const { data, error } = await sb.rpc("chat_kick", { p_team: d.team, p_room: d.room, p_user: K.who.uid });
+    if (CH.kick) CH.kick.busy = false;
+    if (error) { render(); chatFail(error); return; }
+    const nm = K.who.name; CH.kick = null;
+    try { await pull(d); } catch (e) { /* 실시간으로 곧 들어온다 */ }
+    CH.stick = true; render();
+    toast(data ? `${nm}님을 내보냈어요` : `${nm}님은 이미 이 방에 없어요`);
   },
   chatPv: t => { CH.pv = { id: t.dataset.id, i: Number(t.dataset.i) || 0 }; render(); setTimeout(() => { const b = document.querySelector(".chpv .x"); if (b) b.focus(); }, 0); },
   chatPvGo: t => { if (!CH.pv) return; CH.pv.i = Number(t.dataset.i) || 0; render(); },
