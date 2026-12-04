@@ -1045,8 +1045,7 @@ export const AACT = {
   aLayReset: t => { const e = S.events[t.dataset.eid]; if (!e) return; const side = sideOf(e); const cur = curLineup(e, side); const k = Math.min(UI.q || 1, QN[sport()]);
     const base = qLine(cur, k); if (!cur || !base || !base.xy) return;
     const L = JSON.parse(JSON.stringify(cur)); const std = formOf(L.fkey || draftOf(e, side).fkey); L.qlay = L.qlay || {};
-    L.qlay[k] = { formation: std && std.length === base.formation.length ? std.slice() : base.formation.slice(), xy: null }; saveL(e, side, L); toast(`${k}Q를 기본 배치로 되돌렸어요`); return;
-    const L = JSON.parse(JSON.stringify(cur)); const std = formOf(L.fkey || draftOf(e, side).fkey); if (std && std.length === L.formation.length) L.formation = std.slice(); delete L.xy; saveL(e, side, L); toast("기본 배치로 되돌렸어요"); },
+    L.qlay[k] = { formation: std && std.length === base.formation.length ? std.slice() : base.formation.slice(), xy: null }; saveL(e, side, L); toast(`${k}Q를 기본 배치로 되돌렸어요`); },
   aAuto: t => { const e = S.events[t.dataset.eid]; if (!e) return; const side = sideOf(e); if (!formOf(draftOf(e, side).fkey, curLineup(e, side))) { toast("몇 명이 뛸지 먼저 골라 주세요"); return; } const L = autoLineup(e, side); L.pins = JSON.parse(JSON.stringify(draftOf(e, side).pins || [])); saveL(e, side, L);
     // 늦게 오는 사람의 못 오는 쿼터는 빼고 센다. 포지션이 맞는 사람이 모자라 피할 수 없으면 몇 명인지 알린다
     const qn = QN[sport()]; const two = lineupPlayers(e, side).filter(p => restRunsOf([p], qn, L.q) > 0).length;
