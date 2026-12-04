@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<script src="../maint-config.js?v=762c6a4"></script>
-<script src="../maint-gate.js?v=762c6a4"></script>
+<script src="../maint-config.js?v=00861f5"></script>
+<script src="../maint-gate.js?v=00861f5"></script>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https: https://vlaiziklxvpykzsuvinn.supabase.co; connect-src 'self' https://vlaiziklxvpykzsuvinn.supabase.co wss://vlaiziklxvpykzsuvinn.supabase.co https://kauth.kakao.com; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -64,25 +64,24 @@ button.brand{border:0;background:transparent;color:var(--ink);font:inherit;text-
 .tmsw{transition:transform .12s ease-out}.tmsw:active{transform:translateY(1px)}
 .tdrop{transform-origin:30px 0;animation:tdrop .2s cubic-bezier(.3,1.3,.5,1) both}@keyframes tdrop{from{transform:translateY(-10px) scale(.96);opacity:0}to{transform:none;opacity:1}}@media (prefers-reduced-motion:reduce){.tdrop{animation:none}}
 .brand b{font-family:'Black Han Sans',sans-serif;font-weight:400;font-size:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mng{flex:none;width:44px;height:44px;margin-right:8px;padding:0;box-sizing:border-box;border:2px solid var(--ink);border-radius:10px;background:var(--ink);color:var(--bg);display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
-.mng svg{stroke:var(--bg);width:22px;height:22px}
+/* 운영진 관리 버튼 (2026-12-04 A안): 같은 자리에 노란 바탕, 아이콘과 글자. 운영진에게만 */
+.mng{flex:none;height:44px;margin-right:8px;padding:0 12px 0 10px;box-sizing:border-box;border:2px solid var(--ink);border-radius:10px;background:var(--yel);color:var(--ink);box-shadow:3px 3px 0 var(--ink);display:inline-flex;align-items:center;justify-content:center;gap:6px;font:700 15px 'IBM Plex Sans KR',sans-serif;white-space:nowrap;text-decoration:none;cursor:pointer}
+.mng svg{stroke:var(--ink);width:20px;height:20px;flex:none}
+.mng:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
 .body{flex:1;padding:4px 24px 32px;display:flex;flex-direction:column;gap:16px}
 .body.tight{gap:16px}
 /* 아래 탭 (54번 B): 떠 있는 칸 묶음. 지금 탭 칸은 그 탭 색으로 왼쪽 위로 살짝 올라온다 */
 .navw{position:sticky;bottom:0;z-index:6;flex:none;padding:8px 24px calc(20px + env(safe-area-inset-bottom));background-color:var(--bg);background-image:var(--grid);background-size:16px 16px;background-position:0 100%}
-/* 운영진 메뉴 (2026-12-04 B안): 일정 화면 하단 메뉴 바로 위 노란 줄, 운영진에게만 */
-.admb{position:relative;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px;margin:12px 0 12px;padding:14px 6px 6px;background:var(--yel);border:2px solid var(--ink);border-radius:12px;box-shadow:3px 3px 0 var(--ink)}
-.admt{position:absolute;left:10px;top:-11px;display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 8px;border:2px solid var(--ink);border-radius:6px;background:var(--ink);color:var(--yel);font-size:11px;font-weight:700;line-height:1;white-space:nowrap}
-.admt svg{width:12px;height:12px;stroke:var(--yel)}
-.admh{display:none}
-.admi{min-width:0;height:44px;padding:0 4px;box-sizing:border-box;border:0;border-radius:8px;background:var(--white);font:700 14px 'IBM Plex Sans KR',sans-serif;color:var(--ink);text-decoration:none;display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
-.admi:active{transform:translate(1px,1px)}
-.admi:focus-visible{outline:3px solid var(--ink);outline-offset:1px}
-html.pc .admb{position:sticky;bottom:16px;z-index:4;display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 16px 16px;padding:14px 16px;border-radius:14px;box-shadow:4px 4px 0 var(--ink)}
-html.pc .admt{position:static;height:32px;padding:0 10px;margin-right:6px;border:0;border-radius:8px;font-size:13px;gap:6px}
-html.pc .admt svg{width:16px;height:16px}
-html.pc .admh{display:block;font-size:14px;font-weight:700;margin-right:auto}
-html.pc .admi{flex:none;height:48px;padding:0 18px;border:2px solid var(--ink);border-radius:10px;font-size:15px}
+/* 쿼터별 배치 저장 (2026-12-04): 저장한 쿼터는 다른 쿼터를 옮겨도 그대로, 자동 배치를 누르면 풀린다 */
+.qsv{display:block;font:700 11px 'IBM Plex Sans KR',sans-serif;line-height:1}
+.inkbox .qsv{color:var(--yel)}
+.qsrow{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 6px 6px 12px;box-sizing:border-box;border:2px solid var(--ink);border-radius:12px;background:var(--white)}
+.qsrow.on{background:var(--sec3)}
+.qsrow>span{flex:1;min-width:0;font-size:12px;line-height:1.5;color:var(--ink)}
+.qsb{flex:none;height:44px;padding:0 14px;border:2px solid var(--ink);border-radius:10px;background:var(--yel);box-shadow:3px 3px 0 var(--ink);font:700 14px 'IBM Plex Sans KR',sans-serif;color:var(--ink);white-space:nowrap;cursor:pointer}
+.qsrow.on .qsb{background:var(--white);box-shadow:none}
+html.pc .qsrow{padding:6px 8px 6px 16px;min-height:56px}
+html.pc .qsrow>span{font-size:13px}
 .nav{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px;height:64px;background:var(--ink);border:2px solid var(--ink);border-radius:12px;box-shadow:var(--sh)}
 .nav a{position:relative;background:var(--white);text-decoration:none;color:var(--sub);font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;transition:transform .16s ease-out,box-shadow .16s ease-out}
 .nav a:first-child{border-radius:10px 0 0 10px}.nav a:last-child{border-radius:0 10px 10px 0}
@@ -418,9 +417,6 @@ html.pc .chpv .f{justify-content:center}html.pc .chpv .sv{flex:none;padding:0 24
 /* 테스트 사이트 표시: 휴대폰은 위 가운데, PC는 오른쪽 아래 (제목줄과 겹치지 않게) */
 .stg{position:fixed;top:auto;bottom:92px;right:8px;z-index:9999;pointer-events:none;background:#B45309;color:#FFFFFF;font-size:12px;font-weight:700;padding:4px 8px;border-radius:999px;opacity:.9}
 html.pc .stg{top:auto;left:auto;right:12px;bottom:12px;transform:none}
-/* 체험판 표시가 운영진 메뉴 글자를 가리지 않게 위로 */
-body:has(.navw .admb) .stg{bottom:176px}
-html.pc body:has(.admb) .stg{bottom:116px}
 body:has(.chsheet) .stg,body:has(.scrim) .stg{display:none}
 /* PC (가로 1024px 이상): 왼쪽 메뉴와 넓은 본문 (PC 시안 A안). 휴대폰은 그대로 */
 html.pc body{background:var(--bg)}
@@ -471,7 +467,6 @@ html.pc .page{max-width:none;background-image:var(--grid)}
 .pch1 .s{font-size:14px;color:var(--sub)}
 .pch1 .r{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
 .pch1 .r .mng,.pch1 .r .btn,.pch1 .r .tag.bc{height:44px;padding:0 16px;font-size:14px;border-radius:10px;box-shadow:3px 3px 0 var(--ink)}
-.pch1 .r .mng{width:44px;padding:0}
 .pbtn{height:44px;padding:0 16px;box-sizing:border-box;border:2px solid var(--ink);border-radius:10px;background:var(--white);box-shadow:3px 3px 0 var(--ink);font:700 14px 'IBM Plex Sans KR',sans-serif;color:var(--ink);text-decoration:none;display:inline-flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap}
 .pbtn.o{background:var(--yel)}
 .pdot{width:10px;height:10px;border-radius:50%;background:var(--ink)}
@@ -696,9 +691,8 @@ html.pc .pcr2[data-p="season"] .body .punch[data-off]{border-style:dashed!import
 .pkd{flex:none;font-size:12px;font-weight:700;background:var(--sec);border:2px solid var(--ink);border-radius:5px;padding:2px 8px}
 .pdh h2{flex:1;min-width:0;margin:0;font-family:'Black Han Sans',sans-serif;font-weight:400;font-size:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .psub{flex:none;font-size:12px;color:var(--sub);max-width:40%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pdh .mng{width:40px;height:40px;padding:0;border-radius:8px;background:var(--ink);color:var(--bg)}
-.pdh .mng svg{width:20px;height:20px}
-.pdh .mng svg{stroke:var(--bg)}
+.pdh .mng{height:40px;margin-right:0;padding:0 14px 0 12px;border-radius:8px;font-size:14px}
+.pdh .mng svg{width:18px;height:18px}
 .pdh .btn{height:40px;font-size:14px;border-radius:8px;margin:0!important}
 .pcr2>.body{padding:24px;max-width:none;width:100%;box-sizing:border-box;background:transparent}
 .pcr2>.cta{position:sticky;bottom:0;margin:0;max-width:none;border-radius:0 0 14px 14px}
@@ -1015,7 +1009,7 @@ html.pcwide .page{max-width:none}
 .cdw .cdb{background:var(--ink);color:var(--bg)}.cdw .cdbar{background:var(--ink)}
 .cdw.soon .cdb,.cdw.soon .cdbar{background:#F2A7C3;color:var(--ink)}.cdw.soon .cdn{animation:cdpulse 1s ease-in-out infinite}@keyframes cdpulse{50%{opacity:.55}}@media (prefers-reduced-motion:reduce){.cdw.soon .cdn{animation:none}}
 </style>
-  <script type="module" crossorigin src="../../assets/team-C5PlJ0lT.js"></script>
+  <script type="module" crossorigin src="../../assets/team-ChrFT41b.js"></script>
   <link rel="modulepreload" crossorigin href="../../assets/modulepreload-polyfill-B5Qt9EMX.js">
 </head>
 <body>
