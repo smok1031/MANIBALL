@@ -416,6 +416,10 @@ html.pc .chpv .f{justify-content:center}html.pc .chpv .sv{flex:none;padding:0 24
 /* 테스트 사이트 표시: 휴대폰은 위 가운데, PC는 오른쪽 아래 (제목줄과 겹치지 않게) */
 .stg{position:fixed;top:auto;bottom:92px;right:8px;z-index:9999;pointer-events:none;background:#B45309;color:#FFFFFF;font-size:12px;font-weight:700;padding:4px 8px;border-radius:999px;opacity:.9}
 html.pc .stg{top:auto;left:auto;right:12px;bottom:12px;transform:none}
+/* 체험판 표시가 운영진 메뉴 글자를 가리지 않게 위로 */
+body:has(.navw .admb) .stg{bottom:176px}
+html.pc body:has(.admb) .stg{bottom:116px}
+body:has(.chsheet) .stg,body:has(.scrim) .stg{display:none}
 /* PC (가로 1024px 이상): 왼쪽 메뉴와 넓은 본문 (PC 시안 A안). 휴대폰은 그대로 */
 html.pc body{background:var(--bg)}
 html.pc .page{max-width:none;background-image:var(--grid)}
