@@ -879,11 +879,10 @@ const formOf = (fkey, L) => { if (sport() !== "futsal") return FORMS.soccer[fkey
 // 자동 배치: 지정한 선수를 먼저 넣고, 나머지는 자기 1선호, 2선호 포지션에만 들어간다 (lineup-core.js). 포메이션은 운영진이 고른 것을 쓴다
 function autoLineup(e, side) {
   const d = draftOf(e, side); const cur = curLineup(e, side); const qn = QN[sport()];
-  // 끌어 옮긴 배치(L.xy)가 있고 포메이션이 그대로면 그 자리 그대로 다시 짠다
-  const keep = cur && cur.xy && cur.fkey === d.fkey && Array.isArray(cur.formation) && cur.formation.length;
-  const formation = keep ? cur.formation.slice() : formOf(d.fkey, cur);
+  // 자동 배치는 모든 쿼터를 고른 포메이션의 기본 배치로 되돌리고 다시 짠다 (2026-12-04, 쿼터마다 옮긴 배치도 지운다)
+  const std = formOf(d.fkey, null); const formation = std && std.length ? std.slice() : formOf(d.fkey, cur);
   const r = planLineup(lineupPlayers(e, side), formation, qn, Math.random, d.pins);
-  return { fkey: d.fkey, formation, q: r.q, pins: JSON.parse(JSON.stringify(d.pins)), auto: true, ...(keep ? { xy: JSON.parse(JSON.stringify(cur.xy)) } : {}) };
+  return { fkey: d.fkey, formation, q: r.q, pins: JSON.parse(JSON.stringify(d.pins)), auto: true };
 }
 const qText = (qs, qn) => qs.length === qn ? "전 쿼터" : qs.slice().sort((a, b) => a - b).join(", ") + "쿼터";
 // 경기장 위 자리 좌표: 줄(rowsOf)마다 위에서 아래로, 줄 안에서는 왼쪽에서 오른쪽으로
@@ -895,7 +894,7 @@ const ZXY = { "4-4-2": [...DEF4, [14, 45], [38, 47], [62, 47], [86, 45], [38, 14
   "3-5-2": [...DEF3, [12, 57], [33, 45], [50, 57], [67, 45], [88, 57], [38, 14], [62, 14]], "3-4-3": [...DEF3, [12, 57], [38, 46], [62, 46], [88, 57], [14, 16], [50, 13], [86, 16]],
   "5-3-2": [...DEF5, [30, 45], [50, 57], [70, 45], [38, 14], [62, 14]], "5-4-1": [...DEF5, [14, 42], [38, 57], [62, 57], [86, 42], [50, 13]] };
 // 라인업 자리 좌표: 기본 배치에 운영진이 끌어 옮긴 자리(L.xy)를 덮는다
-// 쿼터별 배치 저장 (2026-12-04): 저장한 쿼터는 그 쿼터만의 포메이션과 자리(L.qlay[k])를 쓴다. 저장 안 한 쿼터는 함께 쓰는 배치(L.formation, L.xy)
+// 쿼터마다 배치가 따로 (2026-12-04): 유니폼을 옮긴 쿼터는 그 쿼터만의 포메이션과 자리(L.qlay[k])를 쓴다. 안 옮긴 쿼터는 기본 배치(L.formation, L.xy)
 function qLine(L, k) { const z = L && L.qlay && L.qlay[k]; return z && Array.isArray(z.formation) && z.formation.length ? { ...L, formation: z.formation, xy: z.xy || null } : L; }
 function lineXY(L, formation, fkey) { const xy = spotXY(formation, fkey); if (L && L.xy) Object.entries(L.xy).forEach(([i, p]) => { if (p && formation[i] !== undefined) xy[i] = { x: Number(p[0]) || 50, y: Number(p[1]) || 50 }; }); return xy; }
 // 끌어 옮긴 라인업의 포메이션 이름: 표준과 자리가 같으면 그 이름, 아니면 뒤에서부터 줄마다 센 수 (예: 4-1-3-2). 풋살은 몇 대 몇과 줄 수

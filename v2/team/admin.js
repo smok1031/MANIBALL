@@ -618,18 +618,18 @@ const lzs = () => ZONES[sport() === "futsal" ? "futsal" : "soccer"];
 const gkLine = () => sport() === "futsal" ? 80 : 86;
 function lineMove(e, i, x, y) {
   const side = sideOf(e); const cur = curLineup(e, side); const k = Math.min(UI.q || 1, QN[sport()]);
-  // 저장한 쿼터는 그 쿼터 배치만, 아니면 저장 안 한 쿼터들이 함께 쓰는 배치를 바꾼다 (2026-12-04)
-  const saved = !!(cur && cur.qlay && cur.qlay[k]); const base = qLine(cur, k);
+  // 유니폼을 옮기면 지금 쿼터 배치만 바뀐다 (2026-12-04): 그 쿼터만의 배치(L.qlay[k])에 적는다
+  const base = qLine(cur, k);
   if (!base || !base.formation || base.formation[i] === undefined) return render();
   const L = JSON.parse(JSON.stringify(cur)); const fkey = L.fkey || draftOf(e, side).fkey; const xy = lineXY(base, base.formation, fkey);
   const fl = base.formation.slice(); const old = fl[i]; let np = zoneOf(lzs(), x, y); if (isKeeper(old) !== isKeeper(np)) np = old;
   // 처음 옮길 때는 모든 자리 좌표를 같이 적어 다른 자리가 움직이지 않게
   const bxy = base.xy ? JSON.parse(JSON.stringify(base.xy)) : Object.fromEntries(fl.map((_, j) => [j, [Math.round(xy[j].x), Math.round(xy[j].y)]]));
   bxy[i] = [Math.round(x), Math.round(y)]; fl[i] = np;
-  if (saved) L.qlay[k] = { formation: fl, xy: bxy }; else { L.formation = fl; L.xy = bxy; }
+  L.qlay = L.qlay || {}; L.qlay[k] = { formation: fl, xy: bxy };
   // 이 자리에 고정한 사람은 새 포지션으로 고정을 옮긴다 (바뀐 쿼터에서만)
   if (np !== old) {
-    const qs = saved ? [k] : Array.from({ length: QN[sport()] }, (_, j) => j + 1).filter(n => !(L.qlay && L.qlay[n]));
+    const qs = [k];
     const here = new Set(qs.map(n => ((L.q || {})[n] || {})[i]).filter(Boolean));
     const fix = arr => { if (!Array.isArray(arr)) return arr; const out = []; arr.forEach(p => { if (p.pos !== old || !here.has(p.u)) { out.push(p); return; }
       const inQ = (p.qs || []).filter(n => qs.includes(n)), outQ = (p.qs || []).filter(n => !qs.includes(n)); if (outQ.length) out.push({ ...p, qs: outQ }); if (inQ.length) out.push({ ...p, pos: np, qs: inQ }); }); return out; };
@@ -675,10 +675,7 @@ function aLineup(id) {
     const kb = (k, l) => `<button type="button" class="box" data-act="aLineKit" data-eid="${esc(id)}" data-v="${k}" aria-pressed="${kk === k}" style="flex-direction:row;align-items:center;gap:8px;min-height:52px;padding:0 12px;border-radius:10px;text-align:left;box-shadow:${kk === k ? "3px 3px 0 #121110" : "none"};background:${kk === k ? C.sec2 : C.white}">${jerseyIcon(kitHex(tk[k]), 28)}<span style="display:flex;flex-direction:column;line-height:1.2"><b class="bc" style="font-size:16px">${l}</b><span style="font-size:12px">${esc(tk[k])}</span></span>${rec === k ? `<span class="tag" style="margin-left:auto">추천</span>` : ""}</button>`;
     return `<div class="fld"><div class="spread" style="align-items:baseline"><b style="font-size:16px">우리 유니폼</b><span class="note">${isKit(e.oppKit) ? `상대 ${esc(e.opponent || "팀")}: ${esc(e.oppKit)}` : "상대 색은 일정 고치기에서 골라요"}</span></div><div class="grid2">${kb("home", "HOME")}${kb("away", "AWAY")}</div></div>`; })()
     : e.type === "scrim" ? `<div class="row" style="gap:8px">${jerseyIcon(hexT, 28)}<span style="font-size:14px">${side}팀은 <b>${kk.toUpperCase()} ${esc(tk[kk])}</b> 유니폼이에요. 내전은 A팀 HOME, B팀 AWAY예요.</span></div>` : "";
-  const qcards = `<div role="tablist" aria-label="쿼터" style="display:grid;grid-template-columns:repeat(${Math.min(qn, 4)},minmax(0,1fr));gap:8px;padding:4px">${Array.from({ length: qn }, (_, i) => i + 1).map(n => `<button type="button" role="tab" class="box${n === k ? " inkbox" : ""}" data-act="lineQ" data-v="${n}" aria-selected="${n === k}" aria-label="${n}쿼터${L && L.qlay && L.qlay[n] ? ", 배치 저장함" : ""}" style="align-items:center;justify-content:center;gap:2px;padding:6px 0;min-height:52px;border-radius:10px"><b class="bc" style="font-size:20px;line-height:1">${n}Q</b>${L && L.qlay && L.qlay[n] ? `<span class="qsv">저장</span>` : ""}</button>`).join("")}</div>`;
-  // 쿼터별 배치 저장 (2026-12-04): 저장한 쿼터는 다른 쿼터에서 유니폼을 옮겨도 그대로, 자동 배치를 누르면 풀린다
-  const qsOn = !!(L && L.qlay && L.qlay[k]);
-  const qsRow = L ? `<div class="qsrow${qsOn ? " on" : ""}"><span>${qsOn ? `${k}Q 배치를 저장했어요. 다른 쿼터를 옮겨도 그대로예요. 자동 배치를 누르면 저장이 풀려요.` : `${k}Q 배치를 다 옮겼으면 저장해요. 저장하면 다른 쿼터를 옮겨도 이 쿼터는 그대로예요.`}</span><button type="button" class="qsb" data-act="aQSave" data-eid="${esc(id)}" aria-pressed="${qsOn}">${qsOn ? "저장 풀기" : k + "Q 배치 저장"}</button></div>` : "";
+  const qcards = `<div role="tablist" aria-label="쿼터" style="display:grid;grid-template-columns:repeat(${Math.min(qn, 4)},minmax(0,1fr));gap:8px;padding:4px">${Array.from({ length: qn }, (_, i) => i + 1).map(n => `<button type="button" role="tab" class="box${n === k ? " inkbox" : ""}" data-act="lineQ" data-v="${n}" aria-selected="${n === k}" style="align-items:center;padding:8px 0;border-radius:10px"><b class="bc" style="font-size:20px">${n}Q</b></button>`).join("")}</div>`;
   const boxes = p => `<span style="display:flex;gap:4px">${Array.from({ length: qn }, (_, i) => { const on = Object.values((L && L.q && L.q[i + 1]) || {}).includes(p.uid); const na = p.from > i + 1; return `<i style="width:${big ? 12 : 10}px;height:${big ? 12 : 10}px;box-sizing:border-box;border:2px solid ${na ? "rgba(18,17,16,.3)" : C.ink};background:${on ? (i + 1 === k ? C.sec2 : C.ink) : "transparent"}"></i>`; }).join("")}</span>`;
   const qrow = p => `<div class="row" style="gap:8px;min-height:34px;font-size:12px"><span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(p.name.replace(" (용병)", ""))}${p.from > 1 ? ` <span class="note">${p.from}Q~</span>` : ""}</span>${boxes(p)}<b class="bc" style="width:16px;text-align:right">${cnt[p.uid] || 0}</b></div>`;
   const prow = p => `<div class="row" style="gap:12px;min-height:40px;border-bottom:2px solid ${C.line}"><span style="flex:1;min-width:0;display:flex;align-items:baseline;gap:8px;white-space:nowrap;overflow:hidden"><b style="font-size:14px">${esc(p.name.replace(" (용병)", ""))}</b>${String(p.uid).startsWith("g:") ? `<span class="note">용병</span>` : ""}${p.from > 1 ? `<span class="note">${p.from}Q부터</span>` : ""}<span class="note">${esc(p.pos.filter(Boolean).join(" / "))}</span></span>${boxes(p)}<b class="bc" style="width:20px;text-align:right">${cnt[p.uid] || 0}</b></div>`;
@@ -689,7 +686,7 @@ function aLineup(id) {
   const pitchH = big ? 640 : 560; const stripe = pitchH / 10;
   // 구역 방식 (2026-12-02 시안): 끄는 동안만 포지션 구역이 보이고, 놓은 구역이 그 자리 포지션이 된다
   const lzones = ZONES[fs ? "futsal" : "soccer"].map(([n, l, t, r, b]) => `<span class="lz" data-zone="${esc(n)}" aria-hidden="true" style="left:${l}%;top:${t}%;width:${r - l}%;height:${b - t}%"><span>${esc(n)}</span></span>`).join("");
-  const layNote = L ? `<span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;line-height:1.5;color:${C.sub}"><span style="flex:1 1 200px">유니폼을 끌어 구역 선을 넘기면 포지션이 바뀌고 포메이션도 따라 바뀌어요. 지금 <b style="color:${C.ink}">${esc(lab ? lab.name + (lab.custom ? ", 직접 만든 배치" : "") : fs ? (futOf(fkey) && futOf(fkey).name ? fkey : fl.length + "대" + fl.length) : fkey)}</b></span>${LQ.xy ? `<button type="button" class="btn xs" data-act="aLayReset" data-eid="${esc(id)}" style="flex:none">기본 배치로</button>` : ""}</span>` : "";
+  const layNote = L ? `<span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;line-height:1.5;color:${C.sub}"><span style="flex:1 1 200px">유니폼을 끌어 구역 선을 넘기면 지금 쿼터의 포지션과 포메이션만 바뀌어요. 다른 쿼터는 그대로예요. 지금 <b style="color:${C.ink}">${esc(lab ? lab.name + (lab.custom ? ", 직접 만든 배치" : "") : fs ? (futOf(fkey) && futOf(fkey).name ? fkey : fl.length + "대" + fl.length) : fkey)}</b></span>${LQ.xy ? `<button type="button" class="btn xs" data-act="aLayReset" data-eid="${esc(id)}" style="flex:none">기본 배치로</button>` : ""}</span>` : "";
   const pitch = `<div class="pitch" data-zcourt="line" style="height:${pitchH}px;background:repeating-linear-gradient(180deg,#64A823 0 ${stripe}px,#5B9A1F ${stripe}px ${stripe * 2}px)">${PITCH}${L ? lzones : ""}${fl.map((_, i) => spot(i)).join("")}${!L ? `<span class="stamp" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-4deg);font-size:16px;white-space:nowrap">자동 배치를 눌러요</span>` : ""}</div>`;
   if (big) { // PC: 휴대폰처럼 쿼터를 눌러 한 판씩 크게 보고, 옆에 사람마다 출전 쿼터 (시안 4-2-6)
     const forms = fs ? (() => { const f0 = futOf(fkey); const hc = f0 ? f0.hc : "";
@@ -701,13 +698,13 @@ function aLineup(id) {
     return `${hd("라인업 짜기", back("#/manage/" + id), { sub: evLabel(e) })}<div class="body" style="gap:16px">
     ${sideTabs}${kitRow}${forms}
     <div style="display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:32px;align-items:start">
-      <div style="display:flex;flex-direction:column;gap:12px">${qcards}${qsRow}${pitch}${layNote}${empErr}<span class="note">자리를 누르면 사람을 바꿔요. 회색 이름표는 1, 2선호가 아닌 자리, 분홍 핀은 고정한 자리예요.</span></div>
+      <div style="display:flex;flex-direction:column;gap:12px">${qcards}${pitch}${layNote}${empErr}<span class="note">자리를 누르면 사람을 바꿔요. 회색 이름표는 1, 2선호가 아닌 자리, 분홍 핀은 고정한 자리예요.</span></div>
       <section aria-label="출전 쿼터" style="display:flex;flex-direction:column"><span class="spread" style="align-items:baseline;border-bottom:2px solid ${C.ink};padding-bottom:8px"><b style="font-size:16px">출전 쿼터</b><span class="note">${L ? `${k}Q 쉬는 사람 ${bench.length}명` : "자동 배치를 누르면 나와요"}</span></span>${L ? order.map(prow).join("") : ""}</section>
     </div>
     </div><div class="cta pcl3"><button class="btn" data-act="aLinePdf" data-eid="${esc(id)}" ${L ? "" : "disabled"}>사진으로 저장</button><button class="btn" data-act="aAuto" data-eid="${esc(id)}">자동 배치</button><button class="btn o" data-act="lineShare" data-eid="${esc(id)}" ${L ? "" : "disabled"}>${shown ? "다시 알리기" : "팀원에게 알리기"}</button></div>`;
   }
   return `${hd("라인업 짜기", back("#/manage/" + id), { sub: evLabel(e), right: fbtn })}<div class="body" style="gap:16px">
-    ${sideTabs}${qcards}${qsRow}${kitRow}
+    ${sideTabs}${qcards}${kitRow}
     ${pitch}
     ${layNote}
     ${empErr}
@@ -1045,19 +1042,15 @@ export const AACT = {
     if (!curLineup(e, side)) { render(); return; } UI.q = 1; saveL(e, side, autoLineup(e, side)); toast("다시 짰어요"); },
   aLineKit: async t => { const e = S.events[t.dataset.eid]; if (!e || e.type !== "match") return; try { await patchDoc("events", e.id, { kit: t.dataset.v }); render(); toast(`${t.dataset.v.toUpperCase()} 유니폼으로 정했어요`); } catch (err) { fail(err); } },
   aLinePdf: t => { const e = S.events[t.dataset.eid]; if (e) lineImg(e).catch(err => fail(err)); },
-  aQSave: t => { const e = S.events[t.dataset.eid]; if (!e) return; const side = sideOf(e); const cur = curLineup(e, side); if (!cur) return; const k = Math.min(UI.q || 1, QN[sport()]);
-    const L = JSON.parse(JSON.stringify(cur)); L.qlay = L.qlay || {};
-    if (L.qlay[k]) { delete L.qlay[k]; if (!Object.keys(L.qlay).length) delete L.qlay; saveL(e, side, L); toast(`${k}Q 저장을 풀었어요. 다른 쿼터와 같은 배치로 돌아가요`); return; }
-    const fl = (cur.formation || []).slice(); const xy = lineXY(cur, fl, cur.fkey || draftOf(e, side).fkey);
-    L.qlay[k] = { formation: fl, xy: Object.fromEntries(fl.map((_, j) => [j, [Math.round(xy[j].x), Math.round(xy[j].y)]])) }; saveL(e, side, L); toast(`${k}Q 배치를 저장했어요. 다른 쿼터를 옮겨도 그대로예요`); },
   aLayReset: t => { const e = S.events[t.dataset.eid]; if (!e) return; const side = sideOf(e); const cur = curLineup(e, side); const k = Math.min(UI.q || 1, QN[sport()]);
-    if (cur && cur.qlay && cur.qlay[k]) { const L = JSON.parse(JSON.stringify(cur)); const std = formOf(L.fkey || draftOf(e, side).fkey); const z = L.qlay[k]; if (std && std.length === z.formation.length) z.formation = std.slice(); z.xy = null; saveL(e, side, L); toast(`${k}Q를 기본 배치로 되돌렸어요`); return; }
-    if (!cur || !cur.xy) return;
+    const base = qLine(cur, k); if (!cur || !base || !base.xy) return;
+    const L = JSON.parse(JSON.stringify(cur)); const std = formOf(L.fkey || draftOf(e, side).fkey); L.qlay = L.qlay || {};
+    L.qlay[k] = { formation: std && std.length === base.formation.length ? std.slice() : base.formation.slice(), xy: null }; saveL(e, side, L); toast(`${k}Q를 기본 배치로 되돌렸어요`); return;
     const L = JSON.parse(JSON.stringify(cur)); const std = formOf(L.fkey || draftOf(e, side).fkey); if (std && std.length === L.formation.length) L.formation = std.slice(); delete L.xy; saveL(e, side, L); toast("기본 배치로 되돌렸어요"); },
-  aAuto: t => { const e = S.events[t.dataset.eid]; if (!e) return; const side = sideOf(e); if (!formOf(draftOf(e, side).fkey, curLineup(e, side))) { toast("몇 명이 뛸지 먼저 골라 주세요"); return; } const hadQs = !!(curLineup(e, side) || {}).qlay && Object.keys(curLineup(e, side).qlay).length > 0; const L = autoLineup(e, side); L.pins = JSON.parse(JSON.stringify(draftOf(e, side).pins || [])); saveL(e, side, L);
+  aAuto: t => { const e = S.events[t.dataset.eid]; if (!e) return; const side = sideOf(e); if (!formOf(draftOf(e, side).fkey, curLineup(e, side))) { toast("몇 명이 뛸지 먼저 골라 주세요"); return; } const L = autoLineup(e, side); L.pins = JSON.parse(JSON.stringify(draftOf(e, side).pins || [])); saveL(e, side, L);
     // 늦게 오는 사람의 못 오는 쿼터는 빼고 센다. 포지션이 맞는 사람이 모자라 피할 수 없으면 몇 명인지 알린다
     const qn = QN[sport()]; const two = lineupPlayers(e, side).filter(p => restRunsOf([p], qn, L.q) > 0).length;
-    toast((hadQs ? "저장한 쿼터를 풀고 " : "") + (draftOf(e, side).pins.length ? "고정한 자리는 두고 다시 짰어요" : sport() === "futsal" ? "쉬는 쿼터를 고르게, 연달아 쉬지 않게 짰어요" : "휴식을 맞추고 연달아 쉬지 않게, 1선호를 최대한 맞춰 짰어요") + (two ? `. 포지션이 맞는 사람이 모자라 ${two}명은 연달아 쉬어요` : "")); },
+    toast("모든 쿼터를 기본 배치로 되돌리고 " + (draftOf(e, side).pins.length ? "고정한 자리는 두고 다시 짰어요" : sport() === "futsal" ? "쉬는 쿼터를 고르게, 연달아 쉬지 않게 짰어요" : "휴식을 맞추고 연달아 쉬지 않게, 1선호를 최대한 맞춰 짰어요") + (two ? `. 포지션이 맞는 사람이 모자라 ${two}명은 연달아 쉬어요` : "")); },
   aSpot: t => { if (t.dataset.q) UI.q = Number(t.dataset.q); spotSheet(t.dataset.eid, Number(t.dataset.i)); },
   aPut: t => { const e = S.events[t.dataset.eid]; if (!e) return; const side = sideOf(e); closeSheet(); const L = putAt(e, side, Number(t.dataset.i), t.dataset.u); const off = L.offPin; delete L.offPin; saveL(e, side, L); if (off) toast("선호 포지션이 아니라 이 자리에 고정했어요"); },
   aEmpty: t => { const e = S.events[t.dataset.eid]; if (!e) return; const side = sideOf(e); closeSheet(); saveL(e, side, putAt(e, side, Number(t.dataset.i), "")); },
