@@ -72,6 +72,8 @@ async function turnOn() {
   const key = await pushKey();
   if (!key) throw new Error("no_key");
   const appKey = b64u(key);
+  // 서비스 워커가 아직 켜지는 중이면 구독이 실패한다 (삼성 인터넷, 처음 연 크롬 등): 켜질 때까지 잠깐 기다린다
+  try { const ready = await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(() => r(null), 8000))]); if (ready) reg = ready; } catch (e) { /* 그대로 */ }
   let sub = await reg.pushManager.getSubscription();
   if (sub && !same(sub.options && sub.options.applicationServerKey, appKey)) { await sub.unsubscribe().catch(() => {}); sub = null; }
   if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: appKey });
@@ -128,7 +130,8 @@ export async function pushAnyLoad() {
   catch (e) { S.pushAny = true; }
   render();
 }
-export const pushGateOn = () => !!(S.uid && S.pushAny === false && S.push !== "on" && !(S.session && S.session.user && S.session.user.is_anonymous));
+// 2026-12-09: 알림을 안 켜도 로그인을 막지 않는다 (관문 해제). 알림은 홈의 '알림 켜기'에서 켠다. 관문 화면 코드는 다시 쓸 수 있게 남겨 둔다
+export const pushGateOn = () => false;
 
 const BELL = "M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0";
 const svgI = (d, n, w) => `<svg aria-hidden="true" width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="#121110" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"></path></svg>`;
