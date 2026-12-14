@@ -1,5 +1,6 @@
 // 매니볼 실제 앱: 로그인, 팀, 초대, 선수, 일정과 참석, 현장 출석과 벌금, 회비, 기록과 MOM, 공지와 설문, 용병, 라인업, 내전
 // 서버는 Supabase(teams, members, docs). 예시 데이터는 없다.
+import "../../src/site-lock.js"; // 설정된 주소가 아니면 앱을 그리지 않는다 (가장 먼저)
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_URL, SUPABASE_KEY } from "../../src/config.js";
 import { memberRoute, memberForm, MACT } from "./member.js";
@@ -1418,7 +1419,7 @@ const ACT = {
       const st = { state: rand(), nonce: rand() };
       sessionStorage.setItem(KK, JSON.stringify(st));
       const back = new URL(location.href); back.searchParams.delete("login_error"); back.hash = "";
-      sessionStorage.setItem("mb-next", back.href);
+      sessionStorage.setItem(STAGE + "mb-next", back.href);
       const redirect = KAKAO_REDIRECT;
       location.assign("https://kauth.kakao.com/oauth/authorize?" + new URLSearchParams({ client_id: KAKAO_KEY, redirect_uri: redirect, response_type: "code", scope: "openid profile_nickname", state: st.state, nonce: await sha256hex(st.nonce) }));
     } catch (e) { t.disabled = false; toast("카카오 로그인을 시작하지 못했어요"); }
@@ -1689,7 +1690,7 @@ async function boot() {
   // 테스트 사이트 표시 (운영 사이트에는 없다)
   if (STAGE) document.body.insertAdjacentHTML("beforeend", `<div class="stg" aria-hidden="true">체험판</div>`);
   if (qs.get("state") && (qs.get("code") || qs.get("error"))) {
-    let next = ""; try { next = sessionStorage.getItem("mb-next") || ""; sessionStorage.removeItem("mb-next"); } catch (e) { /* 없음 */ }
+    let next = ""; try { next = sessionStorage.getItem(STAGE + "mb-next") || ""; sessionStorage.removeItem(STAGE + "mb-next"); } catch (e) { /* 없음 */ }
     let ok = false; try { ok = !!next && new URL(next).origin === location.origin; } catch (e) { /* 잘못된 주소 */ }
     if (!ok) next = APP;
     try { await kakaoFinish(); location.replace(next); }

@@ -21,5 +21,5 @@ const CSP = [
 export default defineConfig({
   base: "./",
   build: { outDir: "dist", emptyOutDir: true, target: "es2020", rollupOptions: { input: { main: "index.html", team: "v2/team/index.html" } } },
-  plugins: [{ name: "mb-csp", transformIndexHtml: { order: "post", handler: html => html.replace("<meta charset=\"utf-8\">", `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${CSP}">`).replace(/<script src="([./]*)maint-gate\.js"><\/script>/, (_, p) => `<script src="${p}maint-config.js?v=${VER}"></script>\n<script src="${p}maint-gate.js?v=${VER}"></script>`) } }],
+  plugins: [{ name: "mb-csp", transformIndexHtml: { order: "post", handler: html => html.replace("<meta charset=\"utf-8\">", `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${CSP}">`).replace('<meta name="apple-mobile-web-app-title" content="매니볼">', process.env.VITE_STAGE === "test" ? '<meta name="apple-mobile-web-app-title" content="매니볼 체험판">' : '<meta name="apple-mobile-web-app-title" content="매니볼">').replace(/<script src="([./]*)maint-gate\.js"><\/script>/, (_, p) => `<script src="${p}maint-config.js?v=${VER}"></script>\n<script src="${p}maint-gate.js?v=${VER}"></script>`) } }],
 });

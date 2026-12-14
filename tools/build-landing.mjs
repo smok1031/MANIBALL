@@ -11,11 +11,15 @@ const MB_CFG = {
   key: process.env.VITE_SUPABASE_KEY || (cfgSrc.match(/SUPABASE_KEY = "([^"]+)"/) || [])[1] || "",
   schema: process.env.VITE_SUPABASE_SCHEMA || "public",
   ver: VER,
+  // 이 빌드가 열려도 되는 주소 (2026-12-14). 운영은 src/config.js 의 SITE_BASE, 체험판은 tools/stage.env 의 VITE_SITE_BASE
+  base: process.env.VITE_SITE_BASE || (cfgSrc.match(/SITE_BASE = "([^"]+)"/) || [])[1] || "",
+  stage: process.env.VITE_STAGE === "test" ? "test" : "live",
 };
+if (!/^https:\/\/[^/]+\/.*\/$/.test(MB_CFG.base)) throw new Error("site base missing: " + MB_CFG.base);
 
 // 홍보 페이지: PC 시안(PC_Landing)을 그린 정적 조각(design/landing/landing.html, tools/snap-landing.py로 만듦)에 머리말만 붙인다.
 // 시안은 폭 760px 아래에서 휴대폰 배치로 바뀐다. 로그인과 팀 만들기 버튼은 실제 앱(team/)으로 간다
-const SITE = process.env.VITE_STAGE === "test" ? "https://smok1031.github.io/MANIBALL/test/v2/" : "https://smok1031.github.io/MANIBALL/v2/";
+const SITE = MB_CFG.base + "v2/";
 const main = readFileSync(new URL("../design/landing/landing.html", import.meta.url), "utf8");
 for (const need of ['href="team/"', 'id="before"', 'id="screens"', 'id="start"', 'id="pc"']) if (!main.includes(need)) throw new Error("landing missing: " + need);
 const html = `<!doctype html>
@@ -65,7 +69,7 @@ for (const f of ["maint.html", "maint.js", "maint-gate.js"]) writeFileSync(new U
 const PWA = new URL("../public/v2/team/", import.meta.url);
 mkdirSync(PWA, { recursive: true });
 for (const f of ["sw.js", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png", "badge-96.png"]) copyFileSync(new URL(`../pwa/${f}`, import.meta.url), new URL(f, PWA));
-const appName = process.env.VITE_STAGE === "test" ? "매니볼 테스트" : "매니볼";
+const appName = process.env.VITE_STAGE === "test" ? "매니볼 체험판" : "매니볼";
 writeFileSync(new URL("manifest.webmanifest", PWA), JSON.stringify({
   name: appName, short_name: appName, id: "./", start_url: "./", scope: "./", display: "standalone", lang: "ko",
   background_color: "#FBF7EF", theme_color: "#FBF7EF",
