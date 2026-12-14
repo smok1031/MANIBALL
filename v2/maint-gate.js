@@ -12,7 +12,17 @@
     return;
   }
   var CFG = window.MB_CFG || {}, KEY = "mb-maint-sim";
-  var path = location.pathname, isTest = /\/test\//.test(path), onMaint = /maint\.html$/.test(path);
+  // 설정된 주소에서만 연다 (2026-12-14): 운영은 운영 주소, 체험판은 체험판 주소 밖에서는 화면을 감추고 멈춘다 (내 컴퓨터 시험 주소만 예외)
+  if (CFG.base && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && (location.origin + location.pathname).indexOf(CFG.base) !== 0) {
+    window.MB_BLOCKED = true;
+    try { document.documentElement.style.display = "none"; } catch (e) {}
+    document.addEventListener("DOMContentLoaded", function () {
+      document.body.innerHTML = '<p style="margin:0;padding:64px 24px;text-align:center;font:500 16px/1.6 system-ui,sans-serif;color:#121110;background:#FBF7EF;min-height:100vh;box-sizing:border-box">이 주소에서는 매니볼을 열 수 없어요.</p>';
+      document.documentElement.style.display = "";
+    });
+    return;
+  }
+  var path = location.pathname, isTest = CFG.stage === "test", onMaint = /maint\.html$/.test(path);
   var v2 = path.replace(/\/v2\/.*$/, "/v2/"); if (!/\/v2\/$/.test(v2)) v2 = path.replace(/\/[^/]*$/, "/") + "v2/";
   var root = v2.replace(/v2\/$/, "");
   var q = location.search;

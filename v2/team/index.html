@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<script src="../maint-config.js?v=eff8c56"></script>
-<script src="../maint-gate.js?v=eff8c56"></script>
+<script src="../maint-config.js?v=58a6ad6"></script>
+<script src="../maint-gate.js?v=58a6ad6"></script>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https: https://qejmxgompznvgnphjhre.supabase.co; connect-src 'self' https://qejmxgompznvgnphjhre.supabase.co wss://qejmxgompznvgnphjhre.supabase.co https://kauth.kakao.com; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -698,6 +698,32 @@ html.pc .pcr2[data-p="season"] .body .punch[data-off]{border-style:dashed!import
 .pcr2[data-p="event"] .strip>span{align-items:center;justify-content:center;padding:12px 4px;border-left:2px solid var(--ink)}
 .pcr2[data-p="event"] .strip>span:first-child{border-left:0;background:var(--sec3)}
 .pcr2[data-p="event"] .strip b{font-size:28px}
+/* 참석 명단 공개 (2026-12-14): 숫자 칸을 누르면 명단 창 */
+button.strip{width:100%;text-align:left;font:inherit;color:var(--ink);cursor:pointer;row-gap:8px}
+.strip .whof{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;padding-top:8px;border-top:2px dashed var(--line);font-size:12px}
+.strip .whof span{display:inline-flex;align-items:center;gap:4px;color:var(--sub)}
+.strip .whof svg,.whoh svg{width:14px;height:14px}
+.strip>button{border:0;background:var(--white);font:inherit;color:var(--ink);cursor:pointer;display:flex;flex-direction:column;gap:4px;padding:0}
+.pcr2[data-p="event"] .strip>button{align-items:center;justify-content:center;padding:12px 4px;border-left:2px solid var(--ink)}
+.pcr2[data-p="event"] .strip>button:first-child{border-left:0;background:var(--sec3)}
+.pcr2[data-p="event"] .strip>button:hover{background:var(--sec2)}
+.whoh{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--sub);margin-top:8px}
+.whos{display:flex;flex-direction:column;flex:none}
+.whog{display:flex;align-items:center;gap:8px;padding-bottom:8px;border-bottom:2px solid var(--ink)}
+.whog i{flex:none;width:12px;height:12px;box-sizing:border-box;border:2px solid var(--ink);border-radius:3px}
+.whog b{font-size:16px}.whog b.bc{font-size:22px;line-height:1}
+.whog span{flex:1;min-width:0;text-align:right;font-size:12px;color:var(--sub)}
+.whoe{display:flex;align-items:center;min-height:48px;font-size:14px;color:var(--sub);border-bottom:2px solid var(--line)}
+.whor{display:flex;align-items:center;gap:10px;min-height:48px;padding:4px 0;box-sizing:border-box;border-bottom:2px solid var(--line)}
+.whor .wn{flex:none;width:28px;font-size:20px;text-align:center}
+.whor .wm{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.wl{display:flex;align-items:center;gap:6px;min-width:0}.wl b{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wl .tag{flex:none;padding:0 6px}
+.whor .ws{font-size:12px;color:var(--sub)}
+.whor .wp{flex:none;font-size:16px;color:var(--sub)}
+.wt{flex:none;display:inline-block;font-size:12px;font-weight:700;border:2px solid var(--ink);border-radius:5px;padding:0 8px;background:var(--bg);white-space:nowrap}
+.wt.late{background:#FCD01A}.wt.wait{background:#B8E9EB}
+.whos .ptbl{margin-top:8px;table-layout:fixed;width:100%}
+.whon{flex:none;font-size:12px;line-height:1.6;background:var(--white);border:2px dashed var(--ink);border-radius:10px;padding:8px 12px}
 .pcr2 .qc{height:128px;border-radius:12px;box-shadow:4px 4px 0 var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-size:20px}
 .pcr2 .qc .qs{display:block;font-style:normal;font-size:12px;font-weight:500}
 .pcr2 .qc.on{box-shadow:6px 6px 0 var(--sec)}
@@ -999,8 +1025,8 @@ html.pcwide .page{max-width:none}
 .cdw .cdb{background:var(--ink);color:var(--bg)}.cdw .cdbar{background:var(--ink)}
 .cdw.soon .cdb,.cdw.soon .cdbar{background:#F2A7C3;color:var(--ink)}.cdw.soon .cdn{animation:cdpulse 1s ease-in-out infinite}@keyframes cdpulse{50%{opacity:.55}}@media (prefers-reduced-motion:reduce){.cdw.soon .cdn{animation:none}}
 </style>
-  <script type="module" crossorigin src="../../assets/team-DBdG-TV-.js"></script>
-  <link rel="modulepreload" crossorigin href="../../assets/modulepreload-polyfill-B5Qt9EMX.js">
+  <script type="module" crossorigin src="../../assets/team-DeVfDjbq.js"></script>
+  <link rel="modulepreload" crossorigin href="../../assets/site-lock-V-HmWkkc.js">
 </head>
 <body>
 <div id="app" class="page"><div class="boot" role="status" aria-live="polite"><span class="bspin" aria-hidden="true"><i></i></span><span>불러오는 중이에요</span></div></div>
