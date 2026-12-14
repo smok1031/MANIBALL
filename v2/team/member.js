@@ -291,10 +291,40 @@ function mercRow(e, vs) {
   if (e.type === "training") return "";
   return `<div aria-disabled="true" style="display:flex;align-items:center;gap:12px;min-height:58px;padding:8px 16px;border:2px dashed ${C.ink};border-radius:12px;color:${C.sub}"><span aria-hidden="true" style="flex:none;width:34px;height:34px;border:2px dashed ${C.ink};border-radius:10px;display:flex;align-items:center;justify-content:center;opacity:.6">${IC.merc}</span><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px"><b style="font-size:16px">용병 신청하기</b><span style="font-size:12px">${vs === "closed" || vs === "done" ? "투표가 끝나서 용병 신청도 닫혔어요." : "운영진이 이 경기 용병을 받을 때 열려요."}</span></span><span class="tag thin">닫힘</span></div>`;
 }
-export function strip(a) {
+// 참석 명단 공개 (2026-12-14): 일정 상세의 숫자 칸을 누르면 팀원도 참석, 늦참, 대기한 사람 이름을 봐요. 불참과 미응답은 숫자만
+// e를 넘기면 누를 수 있는 칸이 돼요(휴대폰은 칸 전체, PC는 참석, 늦참, 대기 칸). 운영진 관리 화면은 e 없이 숫자만
+export function strip(a, e) {
   const sw = (c, extra = "") => `<i style="background:${c};${extra}"></i>`;
-  const cell = (n, l, s) => `<span><b>${n}</b><em>${s}${l}</em></span>`;
-  return `<div class="strip">${cell(a.yes.length, "참석", sw("#14BBC2"))}${noLate() ? "" : cell(a.late.length, "늦참", sw("#FCD01A"))}${cell(a.wait.length, "대기", sw("#B8E9EB", `border:2px solid ${C.ink};box-sizing:border-box`))}${cell(a.no.length, "불참", sw(C.ink))}${cell(a.none.length, "미응답", sw("transparent", `border:2px solid ${C.ink};box-sizing:border-box`))}</div>`.replace('class="strip"', `class="strip" style="grid-template-columns:repeat(${noLate() ? 4 : 5},minmax(0,1fr))"`);
+  const pc = !!e && isPC(); const nl = noLate(); const lab = nl ? "참석, 대기" : "참석, 늦참, 대기";
+  const cell = (n, l, s, who) => pc && who ? `<button type="button" data-act="mWho" data-eid="${esc(e.id)}" aria-label="${l} ${n}명, 누르면 명단"><b>${n}</b><em>${s}${l}</em></button>` : `<span><b>${n}</b><em>${s}${l}</em></span>`;
+  const inner = cell(a.yes.length, "참석", sw("#14BBC2"), 1) + (nl ? "" : cell(a.late.length, "늦참", sw("#FCD01A"), 1)) + cell(a.wait.length, "대기", sw("#B8E9EB", `border:2px solid ${C.ink};box-sizing:border-box`), 1) + cell(a.no.length, "불참", sw(C.ink)) + cell(a.none.length, "미응답", sw("transparent", `border:2px solid ${C.ink};box-sizing:border-box`));
+  const cols = `grid-template-columns:repeat(${nl ? 4 : 5},minmax(0,1fr))`;
+  if (!e) return `<div class="strip" style="${cols}">${inner}</div>`;
+  if (pc) return `<div class="strip" style="${cols}">${inner}</div><span class="whoh">${lab} 칸을 누르면 누가 오는지 보여요${IC.chev}</span>`;
+  return `<button type="button" class="strip who" data-act="mWho" data-eid="${esc(e.id)}" aria-label="${lab} 명단 보기" style="${cols}">${inner}<span class="whof"><b>누가 오는지 보기</b><span>${lab} 명단${IC.chev}</span></span></button>`;
+}
+// 참석 명단 창: 참석과 늦참은 등번호 순(용병은 끝), 대기는 대기 순서. 이름, 1, 2선호, 늦참 쿼터, 대기 번호, 누구의 용병까지만 보여요
+function whoSheet(eid) {
+  const e = S.events[eid]; if (!e) return; const a = att(e);
+  const num = x => (x.guest ? 1e6 : Number((x.p && x.p.num) || 1e5) || 1e5);
+  const byNum = xs => xs.slice().sort((p, q) => num(p) - num(q));
+  const pos = x => [x.p && x.p.pos1, x.p && x.p.pos2].filter(Boolean).join(" / ");
+  const whose = x => { const g = x.guest ? (e.guests || {})[x.uid.slice(2)] : null; return g && g.by ? nameOf(g.by) + "의 용병" : ""; };
+  const tagOf = (x, k, i) => k === "late" ? (x.q ? x.q + "Q부터" : "") : k === "wait" ? "대기 " + (i + 1) + "번" + (x.s === "late" && x.q ? ", " + x.q + "Q부터" : "") : "";
+  const nameCell = x => `${x.guest ? `<span class="tag yel">용병</span>` : ""}<b>${esc(x.name)}</b>${x.uid === S.uid ? `<span class="tag ink">나</span>` : ""}`;
+  const G = [["yes", "참석", "#14BBC2", "", "메모"], ["late", "늦참", "#FCD01A", "오는 쿼터부터 뛰어요", "오는 쿼터"], ["wait", "대기", "#B8E9EB", "앞에서 불참이 나오면 순서대로 참석", "순서"]].filter(g => !(g[0] === "late" && noLate()));
+  const pc = isPC();
+  const body = G.map(([k, l, c, note, col]) => {
+    const xs = k === "wait" ? a.wait : byNum(a[k]);
+    const head = `<div class="whog"><i style="background:${c}"></i><b>${l}</b><b class="bc">${xs.length}</b><span>${note}</span></div>`;
+    if (!xs.length) return `<section class="whos" aria-label="${l} 0명">${head}<span class="whoe">아직 없어요</span></section>`;
+    const rows = pc
+      ? `<table class="ptbl"><thead><tr><th style="width:56px">번호</th><th style="width:36%">이름</th><th style="width:26%">1, 2선호</th><th>${col}</th></tr></thead><tbody>${xs.map((x, i) => { const t = tagOf(x, k, i); return `<tr><td class="bc">${x.guest ? "용" : esc((x.p && x.p.num) || "-")}</td><td><span class="wl">${nameCell(x)}</span></td><td>${esc(pos(x))}</td><td>${t ? `<span class="wt ${k}">${esc(t)}</span>` : ""}${whose(x) ? `<span class="note"${t ? ' style="margin-left:8px"' : ""}>${esc(whose(x))}</span>` : ""}</td></tr>`; }).join("")}</tbody></table>`
+      : xs.map((x, i) => { const t = tagOf(x, k, i); const w = whose(x); return `<div class="whor"><b class="bc wn">${x.guest ? "용" : esc((x.p && x.p.num) || "-")}</b><span class="wm"><span class="wl">${nameCell(x)}</span>${w ? `<span class="ws">${esc(w)}</span>` : ""}</span><span class="bc wp">${esc(pos(x))}</span>${t ? `<span class="wt ${k}">${esc(t)}</span>` : ""}</div>`; }).join("");
+    return `<section class="whos" aria-label="${l} ${xs.length}명">${head}${rows}</section>`;
+  }).join("");
+  sheet(`<div class="spread" style="align-items:baseline;flex:none"><h3>참석 명단</h3><span style="font-size:12px">${esc(md(e.date) + " " + wd(e.date) + " " + kindOf(e))}</span></div>${body}
+    <span class="whon">불참과 미응답은 숫자만 보여요. 명단은 우리 팀 팀원만 봐요.</span><button class="btn block" data-act="closeSheet" style="flex:none">닫기</button>`);
 }
 // 라인업 (팀원은 내 자리와 쉬는 쿼터만)
 function myLineup(e) {
@@ -345,7 +375,7 @@ function mEvent(id) {
   const quarters = v.s === "late" && vs === "open" ? `<div class="qband" role="group" aria-label="몇 쿼터부터 와요"><span class="qbt">몇 쿼터부터 와요? 도착하는 쿼터를 눌러요</span><div class="qbr" style="grid-template-columns:repeat(${qn},minmax(0,1fr))">${Array.from({ length: qn }, (_, i) => qb(i + 1)).join("")}</div></div>` : "";
   const waitBox = w ? `<div role="status" class="box teal" style="flex-direction:row;align-items:center;gap:16px;border-radius:12px;padding:8px 16px"><span style="flex:none;display:flex;flex-direction:column;align-items:center;line-height:1;gap:4px"><span style="font-size:12px;font-weight:700">대기</span><b class="bc" style="font-size:36px;line-height:.9">${w}</b><span style="font-size:12px;font-weight:700">번</span></span><span style="display:flex;flex-direction:column;gap:4px"><b style="font-size:16px">아직 참석이 아니라 대기예요</b><span style="font-size:12px;line-height:1.5">정원 ${a.cap}명이 다 차서 대기 ${w}번으로 기다리고 있어요.</span></span></div>` : "";
   return `${hdBrand(adm ? mngLink("#/manage/" + e.id) : "", "#/schedule")}<div class="body tight">
-    ${bigTicket(e, a)}${isPC() ? strip(a) : ""}
+    ${bigTicket(e, a)}${isPC() ? strip(a, e) : ""}
     ${isPC() && vs === "open" ? `<div class="dlrow"><span class="tag gray">투표 마감 ${whenText(closeAt(e))}</span>${fineAt(e) < closeAt(e) ? `<span class="tag gray dsh">벌금 ${whenText(fineAt(e))}부터 불참으로 바꾸면 벌금</span>` : ""}</div>` : ""}
     ${myProfile() ? `<section aria-label="내 참석" style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
       <div style="display:grid;grid-template-columns:repeat(${opts.length},minmax(0,1fr));gap:12px;padding:8px 4px 4px">${cards}</div>
@@ -353,7 +383,7 @@ function mEvent(id) {
       <span class="note">${voteNote(e, a, v, vs, w, full, seat)}</span>
     </section>` : `<div class="box gray"><b>선수 등록을 마치면 투표할 수 있어요</b><a class="btn sm" href="#/me">선수 등록</a></div>`}
     ${mercRow(e, vs)}
-    <div style="display:flex;flex-direction:column;gap:16px;padding-top:8px">${isPC() ? "" : strip(a)}${isPlay(e) ? myLineup(e) : ""}</div>
+    <div style="display:flex;flex-direction:column;gap:16px;padding-top:8px">${isPC() ? "" : strip(a, e)}${isPlay(e) ? myLineup(e) : ""}</div>
   </div>${navBar("일정")}`;
 }
 // 취소된 일정 (59번): 누가, 언제, 왜 취소했는지. 투표는 닫힌다
@@ -768,6 +798,7 @@ export const MACT = {
   mLateQ: t => { const e = S.events[t.dataset.eid]; if (!e) return; const n = Number(t.dataset.q); t.parentElement.querySelectorAll(".qq[data-q]").forEach(b => { const k = Number(b.dataset.q); b.classList.toggle("on", k === n); b.classList.toggle("play", k > n); b.classList.toggle("off", k < n); b.setAttribute("aria-pressed", String(k === n)); }); saveVote(e, { ...myVote(e), s: "late", q: Number(t.dataset.q) }, { back: true, delay: 700 }); },
   mLq: t => { MU.lq = Number(t.dataset.q) || 1; render(); },
   mGuest: t => guestSheet(t.dataset.eid),
+  mWho: t => whoSheet(t.dataset.eid),
   mGuestCancel: t => confirmBox("용병 신청 취소", "보낸 용병 신청을 취소할까요?", "취소하기", async () => { try { await patchDoc("guestreq", S.uid, { items: { [t.dataset.k]: { status: "cancel", doneAt: new Date().toISOString() } } }); render(); } catch (err) { fail(err); } }),
   mSeasonPick: () => { const ys = [...new Set(past().map(e => e.date.slice(0, 4)).concat([todayStr().slice(0, 4)]))].sort().reverse(); sheet(`<h3>시즌 고르기</h3><div class="lst">${ys.map(y => `<button class="lr" data-act="mSeasonSet" data-y="${y}"><span class="tx"><b>${y} 시즌</b><span>경기 ${seasonEvents(y).filter(isPlay).length}번</span></span>${yearOf() === y ? IC.check : ""}</button>`).join("")}</div><span class="note">시즌은 매년 1월 1일에 새로 시작해요.</span><button class="btn" data-act="closeSheet">닫기</button>`); },
   mStatSort: t => { MU.statSort = t.dataset.v; render(); },
