@@ -719,10 +719,15 @@ button.strip{width:100%;text-align:left;font:inherit;color:var(--ink);cursor:poi
 .whor .wm{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .wl{display:flex;align-items:center;gap:6px;min-width:0}.wl b{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wl .tag{flex:none;padding:0 6px}
 .whor .ws{font-size:12px;color:var(--sub)}
-.whor .wp{flex:none;font-size:16px;color:var(--sub)}
+/* 2026-12-15: 좁은 화면(320px)에서 용병 이름이 잘리던 문제, 이름은 다 보이고 1, 2선호 쪽이 줄어든다 */
+.whor .wm{flex:1 0 auto;max-width:100%}
+.whor .wp{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px;line-height:1.2;padding-top:3px;color:var(--sub)}
 .wt{flex:none;display:inline-block;font-size:12px;font-weight:700;border:2px solid var(--ink);border-radius:5px;padding:0 8px;background:var(--bg);white-space:nowrap}
 .wt.late{background:#FCD01A}.wt.wait{background:#B8E9EB}
 .whos .ptbl{margin-top:8px;table-layout:fixed;width:100%}
+/* 2026-12-15: PC 명단 표의 번호와 1, 2선호를 시안처럼 숫자 글씨체로 (번호 18px, 선호 16px) */
+.whos .ptbl td.bc{font-family:'Barlow Condensed','IBM Plex Sans KR',sans-serif;font-size:18px;font-weight:700}
+.whos .ptbl td:nth-child(3){font-family:'Barlow Condensed','IBM Plex Sans KR',sans-serif;font-size:16px}
 .whon{flex:none;font-size:12px;line-height:1.6;background:var(--white);border:2px dashed var(--ink);border-radius:10px;padding:8px 12px}
 .pcr2 .qc{height:128px;border-radius:12px;box-shadow:4px 4px 0 var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-size:20px}
 .pcr2 .qc .qs{display:block;font-style:normal;font-size:12px;font-weight:500}
