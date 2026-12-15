@@ -1,1 +1,1 @@
-window.MB_CFG = {"url":"https://qejmxgompznvgnphjhre.supabase.co","key":"sb_publishable_qJRynq_MOW5ZhUywmiAW4w_L55HMyVQ","schema":"public","ver":"58a6ad6","base":"https://smok1031.github.io/MANIBALL/","stage":"live"};
+window.MB_CFG = {"url":"https://qejmxgompznvgnphjhre.supabase.co","key":"sb_publishable_qJRynq_MOW5ZhUywmiAW4w_L55HMyVQ","schema":"public","ver":"8402872","base":"https://smok1031.github.io/MANIBALL/","stage":"live"};
