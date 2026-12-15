@@ -700,6 +700,8 @@ html.pc .pcr2[data-p="season"] .body .punch[data-off]{border-style:dashed!import
 button.strip{width:100%;text-align:left;font:inherit;color:var(--ink);cursor:pointer;row-gap:8px}
 .strip .whof{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;padding-top:8px;border-top:2px dashed var(--line);font-size:12px}
 .strip .whof span{display:inline-flex;align-items:center;gap:4px;color:var(--sub)}
+/* 2026-12-15: '누가 오는지 보기'가 숫자용 .strip b(32px 숫자 글씨체)를 물려받아 크게 보이던 문제 */
+.strip .whof b{font-family:'IBM Plex Sans KR',sans-serif;font-size:12px;line-height:1.4;font-weight:700}
 .strip .whof svg,.whoh svg{width:14px;height:14px}
 .strip>button{border:0;background:var(--white);font:inherit;color:var(--ink);cursor:pointer;display:flex;flex-direction:column;gap:4px;padding:0}
 .pcr2[data-p="event"] .strip>button{align-items:center;justify-content:center;padding:12px 4px;border-left:2px solid var(--ink)}
