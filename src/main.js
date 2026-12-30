@@ -171,6 +171,9 @@ async function boot() {
     try { await kakaoFinish(qs); location.replace(next); } catch (e) { location.replace(BASE + "?login_error=1"); }
     return;
   }
+  // 정해진 주소(첫 화면, /g/열쇠, /j/열쇠)가 아니면 예전 주소라도 열지 않고 첫 화면으로 보낸다
+  const rest = location.pathname.startsWith(BASE) ? location.pathname.slice(BASE.length) : null;
+  if (rest === null || !(rest === "" || rest === "index.html" || /^(g|j)\/[A-Za-z0-9]{10,40}\/?$/.test(rest))) { location.replace(BASE); return; }
   S.session = await api.session();
   window.addEventListener("hashchange", () => { S.ui = {}; render(); });
   render();
