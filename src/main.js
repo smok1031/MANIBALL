@@ -161,7 +161,17 @@ async function draw() {
 export function rerender() { render(); }
 
 // ---------- 시작 ----------
+// 열리는 주소는 셋뿐: 첫 화면, 경기 등록 링크(/g/열쇠), 운영진 초대 링크(/j/열쇠). 나머지는 앱도 서버도 쓰지 않고 '없는 주소'만 보여준다
+function allowedPath() {
+  const rest = location.pathname.startsWith(BASE) ? location.pathname.slice(BASE.length) : null;
+  if (rest === "index.html") { location.replace(BASE + location.hash); return false; }
+  if (rest === "" || (rest !== null && /^(g|j)\/[A-Za-z0-9]{10,40}$/.test(rest))) return true;
+  document.title = "없는 주소 | 매니볼";
+  app.innerHTML = '<div style="max-width:420px;margin:0 auto;padding:64px 24px;text-align:center"><div class="bh" style="font-size:24px;margin-bottom:8px">없는 주소예요</div><p style="color:#5B5650;margin:0 0 20px">주소가 바뀌었거나 지워졌어요.</p><a class="btn k" href="' + BASE + '" style="display:inline-flex;text-decoration:none">매니볼 첫 화면</a></div>';
+  return false;
+}
 async function boot() {
+  if (!allowedPath()) return;
   await api.init();
   const qs = new URLSearchParams(location.search);
   if (qs.get("state") && (qs.get("code") || qs.get("error"))) {
@@ -171,9 +181,6 @@ async function boot() {
     try { await kakaoFinish(qs); location.replace(next); } catch (e) { location.replace(BASE + "?login_error=1"); }
     return;
   }
-  // 정해진 주소(첫 화면, /g/열쇠, /j/열쇠)가 아니면 예전 주소라도 열지 않고 첫 화면으로 보낸다
-  const rest = location.pathname.startsWith(BASE) ? location.pathname.slice(BASE.length) : null;
-  if (rest === null || !(rest === "" || rest === "index.html" || /^(g|j)\/[A-Za-z0-9]{10,40}\/?$/.test(rest))) { location.replace(BASE); return; }
   S.session = await api.session();
   window.addEventListener("hashchange", () => { S.ui = {}; render(); });
   render();
