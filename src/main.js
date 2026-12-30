@@ -2,7 +2,7 @@
 import "./styles.css";
 import * as api from "./api.js";
 import { KAKAO_KEY } from "./config.js";
-import { POS, QN, formsFor, zonesFor, gkLine, build, fitOf, JERSEY } from "./lineup.js";
+import { POS, QN, formsFor, zonesFor, gkLine, build, fitOf, effMin, JERSEY } from "./lineup.js";
 import { V } from "./views.js";
 
 const BASE = "/MANIBALL/";
@@ -187,4 +187,4 @@ async function boot() {
   render();
 }
 boot();
-export { api, POS, QN, formsFor, zonesFor, gkLine, build, fitOf, JERSEY, BASE, app, ls };
+export { api, POS, QN, formsFor, zonesFor, gkLine, build, fitOf, effMin, JERSEY, BASE, app, ls };

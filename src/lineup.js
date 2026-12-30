@@ -52,10 +52,19 @@ export function zonesFor(sport) {
 export const gkLine = (sport) => (sport === 'futsal' ? 80 : 86);
 
 // 쿼터마다 자리 배치를 만든다. 고정한 자리는 먼저 채우고, 나머지는 적게 뛴 사람부터
-export function build(people, forms, fi, Q, seed, pins) {
-  const slots = forms[fi].slots, played = {}, plan = [];
+// 최소 쿼터 보장: 자리가 모자라면 모두 m쿼터씩 뛸 자리가 있는 가장 큰 m까지만 (늦참은 뛸 수 있는 쿼터 수까지만)
+export function effMin(people, forms, fi, Q, minQ) {
+  const seats = forms[fi].slots.length * Q;
+  let m = Math.min(minQ || 0, Q);
+  while (m > 0 && people.reduce((n, p) => n + Math.min(m, p.qs.length), 0) > seats) m--;
+  return m;
+}
+
+export function build(people, forms, fi, Q, seed, pins, minQ) {
+  const slots = forms[fi].slots, played = {}, cnt = {}, plan = [];
   pins = pins || {};
-  people.forEach((p, i) => { played[p.id] = ((i * 7 + seed * 3) % 5) / 10; });
+  people.forEach((p, i) => { played[p.id] = ((i * 7 + seed * 3) % 5) / 10; cnt[p.id] = 0; });
+  const need = (p) => Math.max(0, Math.min(minQ || 0, p.qs.length) - cnt[p.id]);
   const gkCode = slots[0].code;
   for (let q = 1; q <= Q; q++) {
     const asg = {}, fixed = new Set();
@@ -67,7 +76,9 @@ export function build(people, forms, fi, Q, seed, pins) {
     const gk = asg[0] != null ? null : here.filter((p) => p.p1 === gkCode).sort((a, b) => played[a.id] - played[b.id])[0];
     // 적게 뛴 사람 먼저. 뒤 쿼터에 뛸 기회가 많이 남은 사람은 지금 쉬어도 되니 조금 뒤로 (늦참, 일찍 가는 사람이 덜 뛰는 걸 막아요)
     const later = (p) => p.qs.filter((x) => x > q).length / 2;
-    const field = here.filter((p) => p !== gk).sort((a, b) => (played[a.id] + later(a)) - (played[b.id] + later(b)));
+    // 최소 쿼터를 채우려면 지금 꼭 뛰어야 하는 사람(남은 기회가 모자란 사람)을 맨 앞에
+    const must = (p) => need(p) > p.qs.filter((x) => x > q).length ? 1 : 0;
+    const field = here.filter((p) => p !== gk).sort((a, b) => (must(b) - must(a)) || ((played[a.id] + later(a)) - (played[b.id] + later(b))));
     const on = field.slice(0, slots.length - Object.keys(asg).length - (gk ? 1 : 0));
     if (gk) asg[0] = gk.id;
     const free = on.slice();
@@ -78,16 +89,16 @@ export function build(people, forms, fi, Q, seed, pins) {
         if (k >= 0) { asg[si] = free[k].id; free.splice(k, 1); }
       });
     });
-    Object.values(asg).forEach((id) => { played[id] = (played[id] || 0) + 1; });
+    Object.values(asg).forEach((id) => { played[id] = (played[id] || 0) + 1; cnt[id] = (cnt[id] || 0) + 1; });
     plan.push(asg);
   }
   return plan;
 }
 
 // 포메이션이 참석한 사람들의 1, 2선호와 맞는 정도 (%)
-export function fitOf(people, forms, k, Q) {
+export function fitOf(people, forms, k, Q, minQ) {
   const byId = {}; people.forEach((p) => { byId[p.id] = p; });
-  const pl = build(people, forms, k, Q, 0, {});
+  const pl = build(people, forms, k, Q, 0, {}, effMin(people, forms, k, Q, minQ));
   let ok = 0, all = 0;
   pl.forEach((a) => Object.entries(a).forEach(([si, id]) => {
     const c = forms[k].slots[si].code, p = byId[id]; all++;

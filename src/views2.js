@@ -315,6 +315,10 @@ export function install(C) {
     const kick = U.kick ? confirmBox("운영진에서 내보낼까요?", (S.d.admins.find((a) => a.user_id === U.kick) || {}).name + "님은 이 팀 화면에 더 들어올 수 없어요. 다시 들어오려면 초대 링크로 신청해야 해요.", "내보내기", "adKick") : "";
     return `<div class="page"><h1 class="h1">설정</h1>
     <div class="card sh" style="display:flex;align-items:center;gap:12px;padding:14px">${teamLogo(t, 56)}<span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><b style="font-size:18px">${esc(t.name)}</b><span style="font-size:12px">${t.sport === "futsal" ? "풋살, 8쿼터" : "축구, 4쿼터 (늦참 받음)"}</span></span><button type="button" class="btn s" data-act="teOpen">고치기</button></div>
+    <b style="font-size:15px;margin-top:4px">최소 쿼터 보장</b>
+    <div class="card" style="display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:14px"><span style="font-size:13px;line-height:1.5">참석한 사람은 적어도 이만큼은 뛰게 자동 배치해요. 용병도 같아요.</span>
+      <div role="group" aria-label="최소 쿼터" class="grid4">${Array.from({ length: QN(t.sport) }, (_, k) => k).map((k) => { const on = (t.min_q || 0) === k; return `<button type="button" data-act="minQ" data-v="${k}" aria-pressed="${on}" style="height:36px;border:2px solid #121110;border-radius:10px;font-size:13px;font-weight:700;background:${on ? "#121110" : "#fff"};color:${on ? "#fff" : "#121110"}">${k ? k + "쿼터" : "끔"}</button>`; }).join("")}</div>
+      <span class="note" style="line-height:1.5">${t.min_q ? "늦참은 고른 쿼터 수까지만 보장해요. 참석이 많아 다 못 맞추면 포메이션 탭에 알려 줘요." : "꺼 두면 출전 쿼터가 고르게 되도록만 배치해요."}</span></div>
     <b style="font-size:15px;margin-top:4px">운영진 초대 링크</b>
     <div class="card" style="display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:14px"><span style="font-size:13px;line-height:1.5">링크로 들어온 사람은 승인하면 운영진이 돼요. 선수는 선수 탭에서 직접 넣어요.</span><div style="display:flex;gap:8px"><span class="url" style="height:44px;font-size:16px">${esc(shortUrl(inviteUrl(t)))}</span><button type="button" class="btn y" style="width:76px" data-act="invCopy">${U.copied === "inv" ? "복사됨" : "복사"}</button></div></div>
     <b style="font-size:15px;margin-top:4px">경기 등록 링크 (용병)</b>
@@ -335,6 +339,12 @@ export function install(C) {
     <div class="card" style="overflow:hidden">${admins.map((a, i) => `<div style="display:flex;align-items:center;gap:8px;padding:12px;border-top:${i ? "2px solid #EFE8DA" : "0"}"><b style="font-size:15px">${esc(a.name)}</b><span style="font-size:11px;font-weight:700;border:2px solid #121110;border-radius:6px;padding:0 6px;background:${a.role === "owner" ? "#B093E5" : "#fff"}">${a.role === "owner" ? "대표" : "운영진"}</span>${a.user_id === me ? '<span class="note">나</span>' : ""}<span style="flex:1"></span>${a.role !== "owner" && a.user_id !== me ? `<button type="button" class="btn s" data-act="adAsk" data-u="${a.user_id}">내보내기</button>` : ""}</div>`).join("")}</div>
     <div class="card" style="overflow:hidden"><a href="#/" style="display:flex;align-items:center;padding:14px;font-size:15px;font-weight:700"><span style="flex:1">다른 팀으로 바꾸기</span>${ICON.chev}</a><button type="button" data-act="logout" style="width:100%;text-align:left;padding:14px;border-top:2px solid #EFE8DA;font-size:15px;font-weight:700">로그아웃</button></div>
     ${nav(4)}${editSheet}${kick}</div>`;
+  };
+  A.minQ = async (t) => {
+    const team = S.d.team, v = parseInt(t.dataset.v, 10) || null, prev = team.min_q || null;
+    if (v === prev) return;
+    team.min_q = v; render();
+    try { await api.upd("teams", { min_q: v }, { id: team.id }); toast(v ? "최소 " + v + "쿼터를 보장해요" : "최소 쿼터 보장을 껐어요"); } catch (x) { team.min_q = prev; render(); toast(errText(x)); }
   };
   A.teOpen = () => { S.ui.st.edit = { name: S.d.team.name, color: S.d.team.color }; S.ui.te = S.ui.st.edit; render(); };
   A.teColor = (t) => { S.ui.st.edit.color = t.dataset.v; render(); };

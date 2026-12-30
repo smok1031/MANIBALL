@@ -399,3 +399,7 @@ begin
 end $$;
 create trigger events_link_guard before update on public.events for each row execute function public.mb_link_guard();
 revoke execute on function public.mb_link_guard() from public, anon, authenticated;
+
+-- 최소 쿼터 보장 (2026-12-31): 팀마다 끔(null) 또는 1 ~ 쿼터 수-1
+alter table public.teams add column min_q int check (min_q is null or min_q between 1 and 7);
+grant update (min_q) on public.teams to authenticated;

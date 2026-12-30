@@ -1,5 +1,5 @@
 // 라인업 자동 배치 (시안의 동작 그대로: 쿼터별 배치, 고정, 바꾸기, 쉬는 사람 넣기, 끌어 옮기기, 포메이션 팝업)
-import { S, esc, toast, kst, evTitle, errText, activePlayers, att, render, api, QN, formsFor, zonesFor, gkLine, build, fitOf, JERSEY } from "./main.js";
+import { S, esc, toast, kst, evTitle, errText, activePlayers, att, render, api, QN, formsFor, zonesFor, gkLine, build, fitOf, effMin, JERSEY } from "./main.js";
 
 export function installLineup(C, H) {
   const { V, A, ICON, back, kitSvg, sheet, nav } = C;
@@ -33,21 +33,24 @@ export function installLineup(C, H) {
     const pp = people(e), st = state(e, pp), F = fs(), Q = QN(sport());
     const forms = formsFor(sport(), st.size), zones = zonesFor(sport());
     const byId = {}; pp.forEach((p) => { byId[p.id] = p; });
-    const fits = forms.map((_, k) => fitOf(pp, forms, k, Q));
+    // 설정 탭의 최소 쿼터 보장 (없으면 끔)
+    const minQ = Math.min(S.d.team.min_q || 0, Q);
+    const fits = forms.map((_, k) => fitOf(pp, forms, k, Q, minQ));
     const best = fits.indexOf(Math.max.apply(null, fits));
     const fi = st.form == null ? best : Math.min(st.form, forms.length - 1);
-    const key = (F ? "f" : "s") + st.size + ":" + fi + ":" + st.seed;
+    const eff = effMin(pp, forms, fi, Q, minQ);
+    const key = (F ? "f" : "s") + st.size + ":" + fi + ":" + st.seed + (minQ ? ":m" + minQ : "");
     const pKey = (F ? "f" + st.size : "s") + ":" + fi;
     const pins = st.pins[pKey] || {};
     let plan = st.key === key && st.plan ? st.plan : null;
-    if (!plan) { plan = build(pp, forms, fi, Q, st.seed, pins); st.plan = plan; st.key = key; }
+    if (!plan) { plan = build(pp, forms, fi, Q, st.seed, pins, eff); st.plan = plan; st.key = key; }
     const q = Math.min(st.q, Q - 1), asg = plan[q] || {};
     const qKey = pKey + ":" + q;
     const LAY = st.qlay[qKey] || null;
     const SL = forms[fi].slots.map((s, i) => Object.assign({}, s, LAY && LAY[i] ? LAY[i] : {}));
     const onIds = new Set(Object.values(asg).map(String));
     const restP = pp.filter((p) => p.qs.includes(q + 1) && !onIds.has(String(p.id)));
-    return { pp, st, F, Q, forms, zones, byId, fits, best, fi, key, pKey, pins, plan, q, asg, qKey, LAY, SL, restP };
+    return { pp, st, F, Q, forms, zones, byId, fits, best, fi, key, pKey, pins, plan, q, asg, qKey, LAY, SL, restP, minQ, eff };
   }
   const zoneOf = (zones, x, y, cur) => { const z = zones.find((r) => x >= r[1] && x < r[3] && y >= r[2] && y < r[4]); return z ? z[0] : cur; };
 
@@ -78,11 +81,19 @@ export function installLineup(C, H) {
     }).join("");
     const zoneHtml = zones.map((z) => `<span class="zone" data-z="${esc(z[0])}" style="display:none;left:${z[1]}%;top:${z[2]}%;width:${z[3] - z[1]}%;height:${z[4] - z[2]}%"><span>${esc(z[0])}</span></span>`).join("");
     const counts = {}; M.plan.forEach((a) => Object.values(a).forEach((id) => { counts[id] = (counts[id] || 0) + 1; }));
-    const table = pp.map((p, i) => `<div style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:${i ? "2px solid #EFE8DA" : "0"}"><span style="flex:1;min-width:0;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(p.name)}${p.guest ? " (용병)" : ""}</span><span style="display:flex;gap:3px">${M.plan.map((a, qi) => { const on = Object.values(a).map(String).includes(String(p.id)), here = p.qs.includes(qi + 1); return `<span style="width:${Q > 4 ? 12 : 18}px;height:14px;border-radius:3px;border:2px ${here ? "solid" : "dashed"} #121110;background:${on ? "#121110" : "#fff"}"></span>`; }).join("")}</span><b class="bc" style="width:22px;text-align:right;font-size:18px">${counts[p.id] || 0}</b></div>`).join("");
+    // 최소 쿼터: 자리가 모자라 못 맞추면 노란 안내, 고정하거나 바꾼 자리 때문에 모자란 사람은 분홍 안내와 빨간 숫자
+    const { minQ, eff } = M, lack = minQ > 0 && eff < minQ;
+    const short = eff > 0 ? pp.filter((p) => (counts[p.id] || 0) < Math.min(eff, p.qs.length)) : [];
+    const shortIds = new Set(short.map((p) => String(p.id)));
+    const minHtml = minQ > 0 ? `<div style="display:flex;align-items:center;gap:8px;font-size:12px"><span style="flex:none;font-weight:700;border:2px solid #121110;border-radius:6px;padding:1px 8px;background:#B8E9EB">최소 ${minQ}쿼터 보장</span><span class="note">설정 탭에서 바꿔요</span></div>`
+      + (lack ? `<div role="status" style="display:flex;flex-direction:column;gap:4px;padding:10px 12px;border:2px solid #121110;border-radius:12px;background:#FFF1A8"><b style="font-size:14px">최소 ${minQ}쿼터는 못 맞춰요</b><span class="note" style="line-height:1.45">참석 ${pp.length}명이라 자리가 모자라요. ${eff > 0 ? "대신 모두 " + eff + "쿼터 이상 뛰게 배치했어요." : "대신 출전 쿼터가 고르게 되도록 배치했어요."}</span></div>` : "")
+      + (short.length ? `<div role="status" style="display:flex;flex-direction:column;gap:4px;padding:10px 12px;border:2px solid #121110;border-radius:12px;background:#FBE3E6"><b style="font-size:14px">최소 ${eff}쿼터를 못 채운 사람 ${short.length}명</b><span style="font-size:13px;font-weight:700;line-height:1.45">${short.map((p) => esc(p.name) + " " + (counts[p.id] || 0) + "쿼터").join(", ")}</span><span class="note" style="line-height:1.45">고정하거나 바꾼 자리 때문에 모자라요. 다시 자동 배치를 누르면 맞춰져요.</span></div>` : "") : "";
+    const table = pp.map((p, i) => `<div style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:${i ? "2px solid #EFE8DA" : "0"}"><span style="flex:1;min-width:0;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(p.name)}${p.guest ? " (용병)" : ""}</span><span style="display:flex;gap:3px">${M.plan.map((a, qi) => { const on = Object.values(a).map(String).includes(String(p.id)), here = p.qs.includes(qi + 1); return `<span style="width:${Q > 4 ? 12 : 18}px;height:14px;border-radius:3px;border:2px ${here ? "solid" : "dashed"} #121110;background:${on ? "#121110" : "#fff"}"></span>`; }).join("")}</span><b class="bc" style="width:22px;text-align:right;font-size:18px;color:${shortIds.has(String(p.id)) ? "#C2334D" : "#121110"}">${counts[p.id] || 0}</b></div>`).join("");
     return `<div class="page">
     ${head(sub, '<button type="button" class="btn s" style="height:40px" data-act="luReroll">다시 자동 배치</button>')}
     ${F ? `<div style="display:flex;align-items:center;gap:8px"><span class="lbl" style="flex:none">몇 대 몇</span><div role="group" aria-label="몇 대 몇" style="display:flex;gap:6px">${[4, 5, 6].map((z) => `<button type="button" data-act="luSize" data-v="${z}" aria-pressed="${st.size === z}" class="bc" style="height:36px;padding:0 12px;border:2px solid #121110;border-radius:10px;font-size:16px;font-weight:700;background:${st.size === z ? "#121110" : "#fff"};color:${st.size === z ? "#fff" : "#121110"}">${z}대${z}</button>`).join("")}</div></div>` : ""}
     <div style="display:flex;align-items:center;gap:8px"><span class="lbl" style="flex:none">포메이션</span><button type="button" class="lift" data-act="luForms" aria-haspopup="dialog" aria-label="포메이션 바꾸기, 지금 ${esc(forms[fi].name)} 맞는 정도 ${fits[fi]}%" style="flex:none;height:40px;padding:0 10px 0 12px;display:inline-flex;align-items:center;gap:8px;border:2px solid #121110;border-radius:10px;background:#FCD01A;box-shadow:3px 3px 0 #121110"><b class="bc" style="font-size:20px;line-height:1;white-space:nowrap">${esc(forms[fi].name)}</b><span style="font-size:11px;font-weight:700">${fits[fi]}%</span><span aria-hidden="true" style="width:20px;height:20px;border-radius:50%;background:#121110;display:flex;align-items:center;justify-content:center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FCD01A" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span></button><span style="flex:1;min-width:0;font-size:12px;color:#5B5650;line-height:1.35">${fi === best ? "참석 인원에 가장 잘 맞아요" : "추천은 " + esc(forms[best].name) + " (" + fits[best] + "%)"}</span></div>
+    ${minHtml}
     <div role="group" aria-label="쿼터" style="display:grid;grid-template-columns:repeat(${Q},minmax(0,1fr));gap:4px">${Array.from({ length: Q }, (_, i) => `<button type="button" data-act="luQ" data-v="${i}" aria-pressed="${i === q}" class="bc" style="height:36px;border:2px solid #121110;border-radius:8px;font-size:16px;font-weight:700;background:${i === q ? "#121110" : "#fff"};color:${i === q ? "#fff" : "#121110"}">${i + 1}Q</button>`).join("")}</div>
     <div class="pitch" id="court" style="height:560px"><span class="pl box"></span><span class="pl mid"></span><span class="pl circ"></span><span class="pl pa t"></span><span class="pl pa b"></span>${zoneHtml}${slots}</div>
     ${M.LAY ? `<div style="display:flex;align-items:center;gap:8px;font-size:13px"><button type="button" class="btn s" data-act="luResetLay">기본 배치로</button><span class="note">이 쿼터만 자리를 옮겼어요</span></div>` : ""}

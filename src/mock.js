@@ -9,7 +9,7 @@ const now = Date.now(), day = 86400000;
 const kst = (d, hm) => new Date(new Date(now + d * day).toISOString().slice(0, 10) + 'T' + hm + ':00+09:00').toISOString();
 
 function seed() {
-  const fc = { id: 't-fc', name: 'TEST FC', sport: 'soccer', color: '#7CA4F0', invite_token: 'INVfc' + tok(), created_at: new Date(now - 90 * day).toISOString() };
+  const fc = { id: 't-fc', name: 'TEST FC', sport: 'soccer', color: '#7CA4F0', min_q: 3, invite_token: 'INVfc' + tok(), created_at: new Date(now - 90 * day).toISOString() };
   const fs = { id: 't-fs', name: 'TEST FS', sport: 'futsal', color: '#69BA7C', invite_token: 'INVfs' + tok(), created_at: new Date(now - 90 * day).toISOString() };
   T.teams.push(fc, fs, { id: 't-x', name: '남의 FC', sport: 'soccer', color: '#F7C6CF', invite_token: 'INVxxOTHERTEAMTOKEN00', created_at: new Date(now - 9 * day).toISOString() });
   T.admins.push({ team_id: 't-x', user_id: 'u-9', name: '남궁민', role: 'owner' });
