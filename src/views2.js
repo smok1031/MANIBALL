@@ -80,10 +80,8 @@ export function install(C) {
   const COL = { yes: "#14BBC2", late: "#FCD01A", no: "#121110" };
   function closeLine(e) {
     const c = kst(new Date(closesAt(e)).toISOString());
-    if (!e.link_open) return '닫혀 있어요. 링크를 열어도 "마감된 링크"만 보여요.';
-    if (Date.now() >= closesAt(e)) return "닫히는 때가 지나서 닫혔어요. 닫히는 때를 바꾸면 다시 열려요.";
     const why = { start: " (경기 시작)", hour: " (경기 1시간 전)", eve: " (경기 전날 밤)", custom: "" }[e.close_mode] || "";
-    return c.date + " " + c.hm + why + "에 닫혀요. 스위치를 끄면 바로 닫혀요.";
+    return c.date + " " + c.hm + why + "에 닫히고 목록에서 빠져요.";
   }
   V.attend = (r) => {
     const e = evById(r.eid);
@@ -102,30 +100,17 @@ export function install(C) {
       }
       return `<div style="display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-top:${i ? "2px solid #EFE8DA" : "0"}"><div style="display:flex;align-items:center;gap:10px"><b class="bc" style="flex:none;width:26px;font-size:22px">${p.num}</b><span style="flex:1;min-width:0;display:flex;align-items:baseline;gap:6px"><b style="flex:none;font-size:17px">${esc(p.name)}</b><span class="bc" style="min-width:0;font-size:17px;font-weight:600;color:#5B5650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(posTxt(p))}</span></span>${seg}</div>${late}</div>`;
     }).join("");
-    const open = e.link_open, gl = guestsOf(e.id);
-    const reqN = S.d.requests.filter((q) => q.event_id === e.id).length;
-    const blk = S.d.blocks.filter((b) => b.event_id === e.id);
-    const removed = blk.reduce((s2, b) => s2 + (b.removed || 0), 0);
+    const gl = guestsOf(e.id);
     const POSL = POS[sport()];
     const guestForm = U.form ? `<div class="card" style="padding:12px;display:flex;flex-direction:column;gap:10px"><label class="field">용병 이름<input class="inp" data-f="at.gName" data-live="0" value="${esc(U.gName)}" maxlength="20" placeholder="예: 최민혁"></label><div class="field">포지션<div class="chips">${POSL.map((x) => `<button type="button" class="chip" data-act="gPos" data-v="${esc(x)}" aria-pressed="${U.gPos === x}">${esc(x)}</button>`).join("")}</div></div><div class="grid2"><button type="button" class="btn full" data-act="gCancel">취소</button><button type="button" class="btn y full" data-act="gAdd">추가</button></div></div>` : `<button type="button" class="btn full" style="height:48px;border-style:dashed;background:transparent" data-act="gOpen">+ 용병 추가</button>`;
-    return `<div class="page btnbar">
+    return `<div class="page nonav">
     <header class="hdr">${back(`#/t/${tid()}`, "일정 목록으로")}<span style="flex:1;min-width:0;display:flex;flex-direction:column"><b style="font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(evTitle(e))}</b><span style="font-size:12px;color:#5B5650">${k.date} ${k.dow} ${k.hm}${e.place ? ", " + esc(e.place) : ""}</span></span><a href="#/t/${tid()}/e/${e.id}/edit" class="btn s">일정 고치기</a></header>
     <h1 class="h1 s26">참석 입력</h1>
     <div role="group" aria-label="보기" style="display:grid;grid-template-columns:repeat(${filters.length},minmax(0,1fr));gap:6px">${filters.map(([kf, c, l, bg]) => `<button type="button" data-act="atFilter" data-v="${kf}" aria-pressed="${U.filter === kf}" style="height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:2px ${kf === "none" ? "dashed" : "solid"} #121110;border-radius:10px;background:${bg};${U.filter === kf ? "box-shadow:3px 3px 0 #121110;transform:translate(-1px,-1px);outline:2px solid #121110" : ""}"><b class="bc" style="font-size:22px;line-height:1">${c}</b><span style="font-size:11px;font-weight:700">${l}</span></button>`).join("")}</div>
     <div class="card sh" style="overflow:hidden">${rows || `<div class="empty">${activePlayers().length ? "이 칸에 해당하는 선수가 없어요" : "선수가 없어요. 선수 탭에서 먼저 등록해 주세요."}</div>`}</div>
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px"><b style="font-size:15px">용병 (이번 경기만)</b><span class="note">명단에는 남지 않아요</span></div>
-    <div class="card" style="display:flex;flex-direction:column;gap:10px;padding:12px">
-      <div style="display:flex;align-items:center;gap:10px"><span style="flex:1;display:flex;flex-direction:column;gap:2px"><b style="font-size:15px">경기 등록 링크</b><span class="note">팀원이 로그인 없이 우리 팀 선수 등록이나 이번 경기 용병을 보내요</span></span><button type="button" class="sw" role="switch" aria-checked="${open}" aria-label="경기 등록 링크 받기" data-act="linkToggle"></button></div>
-      ${open ? `<div style="display:flex;gap:8px"><span class="url">${esc(shortUrl(linkUrl(e)))}</span><button type="button" class="btn s" style="width:72px;height:40px;background:${U.copied ? "#B8E9EB" : "#FCD01A"}" data-act="linkCopy">${U.copied ? "복사됨" : "복사"}</button></div>
-      <div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;font-weight:700">링크 닫히는 때</span><div role="group" aria-label="링크 닫히는 때" class="grid4">${[["start", "경기 시작"], ["hour", "1시간 전"], ["eve", "전날 밤"], ["custom", "직접"]].map(([m, l]) => `<button type="button" data-act="closeMode" data-v="${m}" aria-pressed="${e.close_mode === m}" style="height:36px;border:2px solid #121110;border-radius:10px;font-size:13px;font-weight:700;background:${e.close_mode === m ? "#121110" : "#fff"};color:${e.close_mode === m ? "#fff" : "#121110"}">${l}</button>`).join("")}</div>
-      ${e.close_mode === "custom" ? `<input class="inp" style="height:40px;font-size:14px" type="datetime-local" data-ch="closeAt" aria-label="닫히는 날짜와 시간" value="${e.close_at ? kst(e.close_at).ymd + "T" + kst(e.close_at).hm : kst(e.starts_at).ymd + "T" + kst(e.starts_at).hm}">` : ""}
-      <span class="note">${esc(closeLine(e))}</span></div>` : `<span class="note">${esc(closeLine(e))}</span>`}
-      ${reqN ? `<a href="#/t/${tid()}/roster" style="display:flex;align-items:center;gap:8px;padding:10px 12px;border:2px solid #121110;border-radius:10px;background:#FFF1A8;font-size:13px;font-weight:700"><span style="flex:1">이 링크로 들어온 선수 신청 ${reqN}명은 선수 탭에서 확인해요</span>${ICON.chev}</a>` : ""}
-      ${blk.length ? `<div role="status" style="display:flex;gap:10px;align-items:flex-start;padding:10px;border:2px dashed #121110;border-radius:10px;background:#FBE3E6"><span aria-hidden="true" style="flex:none;width:28px;height:28px;border:2px solid #121110;border-radius:8px;background:#E48398;display:flex;align-items:center;justify-content:center">${ICON.block}</span><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><b style="font-size:14px">장난으로 차단된 기기 ${blk.length}개</b><span class="note">3초 안에 4명 이상 보낸 기기예요. 그 기기에서 온 등록 ${removed}건은 자동으로 지웠어요.</span><span class="note">차단은 영구라 운영진도 풀 수 없어요.</span></span></div>` : ""}
-    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px"><b style="font-size:15px">용병</b><span class="note">명단에는 남지 않아요</span></div>
     ${gl.map((g) => `<div class="card" style="display:flex;align-items:center;gap:10px;padding:10px 12px"><span style="font-size:12px;font-weight:700;background:#FCD01A;border:2px solid #121110;border-radius:6px;padding:0 6px">용병</span><span style="flex:1;min-width:0;display:flex;flex-direction:column"><b style="font-size:15px">${esc(g.name)}</b>${g.via_link ? `<span class="note">링크로 들어옴${g.by_name ? ", " + esc(g.by_name) + " 지인" : ""}</span>` : ""}</span><span class="bc" style="font-size:14px;color:#5B5650">${esc(posTxt(g))}</span><button type="button" data-act="gDel" data-id="${g.id}" aria-label="${esc(g.name)} 빼기" style="width:36px;height:36px;border:2px solid #121110;border-radius:10px;background:#fff;display:flex;align-items:center;justify-content:center">${ICON.x}</button></div>`).join("")}
     ${guestForm}
-    <div class="botbar"><a href="#/t/${tid()}/e/${e.id}/lineup" class="btn big full y" style="gap:10px">라인업 자동 배치 <b class="bc" style="font-size:20px;border:2px solid #121110;border-radius:8px;padding:0 8px;background:#fff">${goCount(e.id)}명</b></a></div>
   </div>`;
   };
   A.atFilter = (t) => { S.ui.at.filter = t.dataset.v; render(); };
@@ -152,15 +137,23 @@ export function install(C) {
     render();
     try { await api.upd("attendance", { quarters: a.quarters }, { event_id: e.id, player_id: a.player_id }); } catch (x) { a.quarters = prev; render(); toast(errText(x)); }
   };
-  const evPatch = async (patch) => {
-    const e = evById(S.route.eid), prev = Object.assign({}, e);
+  const evPatch = async (patch, id) => {
+    const e = evById(id || S.route.eid), prev = Object.assign({}, e);
     Object.assign(e, patch); render();
     try { await api.upd("events", patch, { id: e.id }); } catch (x) { Object.assign(e, prev); render(); toast(errText(x)); }
   };
-  A.linkToggle = () => { const e = evById(S.route.eid); S.ui.at.copied = false; evPatch({ link_open: !e.link_open }); };
-  A.linkCopy = async () => { const e = evById(S.route.eid); if (await copy(linkUrl(e))) { S.ui.at.copied = true; render(); toast("링크를 복사했어요"); } else toast("복사하지 못했어요"); };
-  A.closeMode = (t) => { const e = evById(S.route.eid), m = t.dataset.v; evPatch(m === "custom" ? { close_mode: m, close_at: e.close_at || e.starts_at } : { close_mode: m }); };
-  A.closeAt = (t) => { if (!t.value) return; const [d, h] = t.value.split("T"); evPatch({ close_at: toIso(d, h.slice(0, 5)) }); };
+  // 경기 등록 링크는 설정 탭에서만. 닫으면 다시 열 수 없음 (서버도 막음)
+  A.closeMode = (t) => {
+    const e = evById(t.dataset.id), m = t.dataset.v; if (!e || !linkOpen(e)) return;
+    const patch = m === "custom" ? { close_mode: m, close_at: e.close_at && new Date(e.close_at).getTime() > Date.now() ? e.close_at : e.starts_at } : { close_mode: m };
+    // 바꾸자마자 닫히는 때가 지나 버리면 확인 없이 닫히므로 막는다. 지금 닫으려면 '지금 닫기'
+    if (closesAt(Object.assign({}, e, patch)) <= Date.now()) { toast("그 때는 이미 지났어요. 지금 닫으려면 '지금 닫기'를 눌러요"); return; }
+    evPatch(patch, e.id);
+  };
+  A.closeAt = (t) => { const e = evById(t.dataset.id); if (!e || !t.value) return; const [d, h] = t.value.split("T"); const iso = toIso(d, h.slice(0, 5)); if (new Date(iso).getTime() <= Date.now()) { toast("지난 시각으로는 정할 수 없어요. 지금 닫으려면 '지금 닫기'를 눌러요"); render(); return; } evPatch({ close_at: iso }, e.id); };
+  A.linkAsk = (t) => { S.ui.st.ask = t.dataset.id; render(); };
+  A.linkAskNo = () => { S.ui.st.ask = null; render(); };
+  A.linkClose = (t) => { S.ui.st.ask = null; evPatch({ link_open: false }, t.dataset.id); toast("링크를 닫았어요"); };
   A.gOpen = () => { Object.assign(S.ui.at, { form: true, gName: "", gPos: POS[sport()][0] }); render(); };
   A.gCancel = () => { S.ui.at.form = false; render(); };
   A.gPos = (t) => { S.ui.at.gPos = t.dataset.v; render(); };
@@ -182,10 +175,9 @@ export function install(C) {
     return c;
   };
   V.roster = () => {
-    const U = (S.ui.ro = S.ui.ro || { sort: "num" }), POSL = POS[sport()], c = partCount();
+    const U = (S.ui.ro = S.ui.ro || {}), POSL = POS[sport()], c = partCount();
     const order = {}; POSL.forEach((x, i) => { order[x] = i; });
-    const list = activePlayers().slice().sort((a, b) => U.sort === "q" ? (c[a.id] || 0) - (c[b.id] || 0) || a.num - b.num : U.sort === "pos" ? (order[a.p1] - order[b.p1]) || a.num - b.num : a.num - b.num);
-    const reqs = S.d.requests.slice().sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+    const list = activePlayers().slice().sort((a, b) => a.num - b.num);
     const evName = (id) => { const e = evById(id); return e ? kst(e.starts_at).date + " 경기 링크" : "경기 링크"; };
     const sh = U.sheet;
     let sheetHtml = "";
@@ -201,14 +193,10 @@ export function install(C) {
     return `<div class="page">
     <div style="display:flex;align-items:center;justify-content:space-between"><h1 class="h1">선수</h1><button type="button" class="btn y" data-act="rfNew">+ 선수 추가</button></div>
     <div style="display:flex;align-items:center;gap:8px;font-size:13px"><b style="flex:none;white-space:nowrap">${list.length}명</b><span style="color:#5B5650">참여 횟수는 참석으로 체크된 경기 수예요</span></div>
-    ${reqs.length ? `<div class="card sh" style="display:flex;flex-direction:column;gap:8px;padding:12px;background:#FFF1A8"><div style="display:flex;flex-direction:column;gap:2px"><b style="font-size:15px">경기 링크로 들어온 선수 신청 ${reqs.length}명</b><span class="note">확인하고 넣어야 명단에 들어가요</span></div>
-      ${reqs.map((q) => { const clash = activePlayers().find((x) => x.num === q.num); return `<div class="card" style="display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:10px"><div style="display:flex;align-items:center;gap:10px"><b class="bc" style="flex:none;width:28px;text-align:center;font-size:20px">${q.num}</b><b style="font-size:15px;flex:none;white-space:nowrap">${esc(q.name)}</b><span style="font-size:13px;color:#5B5650">${esc(q.p1 + (q.p2 ? " / " + q.p2 : ""))}, ${esc(evName(q.event_id))}</span></div>${clash ? `<span class="err">${q.num}번은 ${esc(clash.name)} 선수가 써요. 넣을 때 번호를 바꿔 주세요</span>` : ""}<div style="display:grid;grid-template-columns:1fr 2fr;gap:8px"><button type="button" class="btn" style="height:38px;font-size:13px" data-act="reqNo" data-id="${q.id}" aria-label="${esc(q.name)} 신청 거절">거절</button><button type="button" class="btn k" style="height:38px;font-size:13px" data-act="reqYes" data-id="${q.id}" aria-label="${esc(q.name)} 확인하고 넣기">확인하고 넣기</button></div></div>`; }).join("")}</div>` : ""}
-    <div role="group" aria-label="정렬" style="display:flex;gap:6px">${[["num", "번호순"], ["pos", "포지션순"], ["q", "참여 적은 순"]].map(([k, l]) => `<button type="button" class="chip" data-act="roSort" data-v="${k}" aria-pressed="${U.sort === k}">${l}</button>`).join("")}</div>
     <div class="card sh" style="overflow:hidden"><div style="display:flex;align-items:center;gap:10px;padding:8px 12px;background:#121110;color:#FBF7EF;font-size:12px;font-weight:700"><span style="width:26px;text-align:center">번호</span><span style="flex:1">이름, 포지션 (1선호 / 2선호)</span><span>참여 횟수</span></div>
       ${list.map((p) => `<button type="button" data-act="rfEdit" data-id="${p.id}" aria-label="${esc(p.name)} 고치기" style="width:100%;display:flex;align-items:center;gap:10px;padding:10px 12px;border-top:2px solid #EFE8DA;background:#fff;text-align:left"><b class="bc" style="flex:none;width:26px;text-align:center;font-size:20px">${p.num}</b><span style="flex:1;min-width:0;display:flex;flex-direction:column"><b style="font-size:15px">${esc(p.name)}</b><span class="bc" style="font-size:14px;color:#5B5650">${esc(p.p1 + (p.p2 ? " / " + p.p2 : ""))}</span></span><b class="bc" style="font-size:20px">${c[p.id] || 0}번</b>${ICON.chev}</button>`).join("") || `<div class="empty">아직 선수가 없어요. + 선수 추가로 등록해 주세요.</div>`}</div>
     ${nav(1)}${sheetHtml}</div>`;
   };
-  A.roSort = (t) => { S.ui.ro.sort = t.dataset.v; render(); };
   const openRf = (o) => { S.ui.ro.sheet = o; S.ui.rf = o.f; render(); };
   A.rfNew = () => openRf({ id: null, req: null, f: { name: "", num: "", p1: POS[sport()][fs() ? 2 : 5], p2: "" } });
   A.rfEdit = (t) => { const p = S.d.players.find((x) => x.id === t.dataset.id); openRf({ id: p.id, req: null, f: { name: p.name, num: String(p.num), p1: p.p1, p2: p.p2 || "" } }); };
@@ -258,7 +246,7 @@ export function install(C) {
     }
     return `<div class="page"><h1 class="h1">기록</h1>
     <div role="tablist" aria-label="기록 보기" class="card" style="display:grid;grid-template-columns:1fr 1fr;overflow:hidden">${[["m", "경기별"], ["t", "선수 누적"]].map(([k, l], i) => `<button type="button" role="tab" aria-selected="${U.view === k}" data-act="rcView" data-v="${k}" style="height:44px;font-size:14px;font-weight:700;background:${U.view === k ? "#E48398" : "#fff"};${i ? "border-left:2px solid #121110" : ""}">${l}</button>`).join("")}</div>
-    ${body}${nav(2)}</div>`;
+    ${body}${nav(3)}</div>`;
   };
   A.rcView = (t) => { S.ui.rc.view = t.dataset.v; render(); };
   const attendedKeys = (e) => {
@@ -294,7 +282,7 @@ export function install(C) {
     </div>
     <b style="font-size:15px">출전 쿼터 (저장한 라인업 기준)</b>
     <div class="card" style="overflow:hidden">${table}</div>
-    ${nav(2)}</div>`;
+    ${nav(3)}</div>`;
   };
   A.rdSel = (t) => { S.ui.rd[t.dataset.k] = t.value; };
   A.score = async (t) => {
@@ -320,7 +308,7 @@ export function install(C) {
   // ---------- 설정 ----------
   V.settings = () => {
     const t = S.d.team, U = (S.ui.st = S.ui.st || {}), me = S.session.user.id;
-    const up = S.d.events.filter((e) => !isPast(e));
+    const open = S.d.events.filter((e) => linkOpen(e)).sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at));
     const admins = S.d.admins.slice().sort((a, b) => (a.role === "owner" ? -1 : 0) - (b.role === "owner" ? -1 : 0) || String(a.created_at).localeCompare(String(b.created_at)));
     const eu = U.edit;
     const editSheet = eu ? sheet(`<b class="bh" style="font-size:22px">팀 고치기</b><label class="field">팀 이름<input class="inp" data-f="te.name" data-live="0" value="${esc(eu.name)}" maxlength="20"></label><div class="field">팀 색<div style="display:flex;gap:8px;flex-wrap:wrap">${["#7CA4F0", "#69BA7C", "#E48398", "#B093E5", "#FCD01A", "#F08A24", "#14BBC2", "#121110"].map((c) => `<button type="button" data-act="teColor" data-v="${c}" aria-label="색 ${c}" aria-pressed="${eu.color === c}" style="width:40px;height:40px;border-radius:10px;border:${eu.color === c ? "3px solid #121110;box-shadow:3px 3px 0 #121110" : "2px solid #121110"};background:${c}"></button>`).join("")}</div></div><span class="note">종목(${t.sport === "futsal" ? "풋살" : "축구"})은 바꿀 수 없어요.</span><button type="button" class="btn y full" style="height:48px" data-act="teSave">저장</button>`, true) : "";
@@ -328,16 +316,25 @@ export function install(C) {
     return `<div class="page"><h1 class="h1">설정</h1>
     <div class="card sh" style="display:flex;align-items:center;gap:12px;padding:14px">${teamLogo(t, 56)}<span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><b style="font-size:18px">${esc(t.name)}</b><span style="font-size:12px">${t.sport === "futsal" ? "풋살, 8쿼터" : "축구, 4쿼터 (늦참 받음)"}</span></span><button type="button" class="btn s" data-act="teOpen">고치기</button></div>
     <b style="font-size:15px;margin-top:4px">운영진 초대 링크</b>
-    <div class="card" style="display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:14px"><span style="font-size:13px;line-height:1.5">링크로 들어온 사람은 승인하면 운영진이 돼요. 선수는 경기 등록 링크로 받거나 선수 탭에서 직접 넣어요.</span><div style="display:flex;gap:8px"><span class="url" style="height:44px;font-size:16px">${esc(shortUrl(inviteUrl(t)))}</span><button type="button" class="btn y" style="width:76px" data-act="invCopy">${U.copied === "inv" ? "복사됨" : "복사"}</button></div></div>
-    <b style="font-size:15px;margin-top:4px">경기 등록 링크 (선수, 용병)</b>
-    <div class="card" style="display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:14px"><span style="font-size:13px;line-height:1.5">경기마다 따로 만들어지는 링크예요. 팀원이 우리 팀 선수 등록이나 그 경기 용병을 보내요. 선수 신청은 선수 탭에서 확인하고 넣어요. 이 링크로는 운영진이 될 수 없고, 명단과 라인업도 볼 수 없어요.</span>
-      ${up.map((e) => { const k = kst(e.starts_at), o = linkOpen(e); return `<div style="display:flex;flex-direction:column;gap:6px;padding-top:10px;border-top:2px solid #EFE8DA"><div style="display:flex;align-items:center;gap:8px"><b class="bc" style="font-size:17px">${k.date} ${k.dow}</b><span style="flex:1;min-width:0;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(evTitle(e))}</span><span style="flex:none;font-size:12px;font-weight:700;border:2px solid #121110;border-radius:6px;padding:0 6px;background:${o ? "#B8E9EB" : "#fff"};color:${o ? "#121110" : "#8A847C"}">${o ? "받는 중" : "닫힘"}</span></div><div style="display:flex;gap:8px"><span class="url${o ? "" : " off"}">${esc(shortUrl(linkUrl(e)))}</span><button type="button" class="btn s${o ? "" : " off"}" style="width:72px;height:40px;${o ? `background:${U.copied === e.id ? "#B8E9EB" : "#FCD01A"}` : ""}" aria-disabled="${!o}" data-why="닫힌 링크예요. 참석 입력 화면에서 열 수 있어요" data-act="evCopy" data-id="${e.id}">${U.copied === e.id ? "복사됨" : "복사"}</button></div><span class="note">${o ? esc(closeLine(e)) : "닫혀 있어요. 그 경기 참석 입력 화면에서 열 수 있어요"}</span></div>`; }).join("") || `<span class="note">다가오는 경기가 없어요</span>`}
+    <div class="card" style="display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:14px"><span style="font-size:13px;line-height:1.5">링크로 들어온 사람은 승인하면 운영진이 돼요. 선수는 선수 탭에서 직접 넣어요.</span><div style="display:flex;gap:8px"><span class="url" style="height:44px;font-size:16px">${esc(shortUrl(inviteUrl(t)))}</span><button type="button" class="btn y" style="width:76px" data-act="invCopy">${U.copied === "inv" ? "복사됨" : "복사"}</button></div></div>
+    <b style="font-size:15px;margin-top:4px">경기 등록 링크 (용병)</b>
+    <div class="card" style="display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:14px">
+      ${S.d.blocks.length ? `<div role="status" style="display:flex;gap:10px;align-items:center;padding:10px;border:2px dashed #121110;border-radius:10px;background:#FBE3E6"><span aria-hidden="true" style="flex:none;width:28px;height:28px;box-sizing:border-box;border:2px solid #121110;border-radius:8px;background:#E48398;display:flex;align-items:center;justify-content:center"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#121110" stroke-width="2.2" stroke-linecap="round"><circle cx="8" cy="8" r="6"/><path d="M3.8 12.2 L12.2 3.8"/></svg></span><b style="font-size:14px">장난으로 차단된 기기 ${S.d.blocks.length}개</b></div>` : ""}
+      ${open.map((e, i) => { const k = kst(e.starts_at), cm = e.close_mode, ask = U.ask === e.id;
+        return `<div style="display:flex;flex-direction:column;gap:8px;${i || S.d.blocks.length ? "padding-top:10px;border-top:2px solid #EFE8DA" : ""}"><div style="display:flex;align-items:center;gap:8px"><b class="bc" style="font-size:17px;white-space:nowrap">${k.date} ${k.dow}</b><span style="flex:1;min-width:0;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(evTitle(e))}</span><span style="flex:none;font-size:12px;font-weight:700;border:2px solid #121110;border-radius:6px;padding:0 6px;background:#B8E9EB">받는 중</span></div>
+        <div style="display:flex;gap:8px"><span class="url">${esc(shortUrl(linkUrl(e)))}</span><button type="button" class="btn s" style="width:72px;height:40px;background:${U.copied === e.id ? "#B8E9EB" : "#FCD01A"}" data-act="evCopy" data-id="${e.id}">${U.copied === e.id ? "복사됨" : "복사"}</button></div>
+        <span style="font-size:13px;font-weight:700">링크 닫히는 때</span>
+        <div role="group" aria-label="${esc(evTitle(e))} 링크 닫히는 때" class="grid4">${[["start", "경기 시작"], ["hour", "1시간 전"], ["eve", "전날 밤"], ["custom", "직접"]].map(([v, l]) => `<button type="button" data-act="closeMode" data-id="${e.id}" data-v="${v}" aria-pressed="${cm === v}" style="height:36px;border:2px solid #121110;border-radius:10px;font-size:13px;font-weight:700;background:${cm === v ? "#121110" : "#fff"};color:${cm === v ? "#fff" : "#121110"}">${l}</button>`).join("")}</div>
+        ${cm === "custom" ? `<input class="inp" style="height:40px;font-size:14px" type="datetime-local" data-ch="closeAt" data-id="${e.id}" aria-label="닫히는 날짜와 시간" value="${e.close_at ? kst(e.close_at).ymd + "T" + kst(e.close_at).hm : kst(e.starts_at).ymd + "T" + kst(e.starts_at).hm}">` : ""}
+        <span class="note">${esc(closeLine(e))}</span>
+        ${ask ? `<div role="alertdialog" aria-label="링크 닫기 확인" style="display:flex;flex-direction:column;gap:8px;padding:10px;border:2px solid #121110;border-radius:10px;background:#FBE3E6"><b style="font-size:13px;line-height:1.45">닫으면 목록에서 빠지고 다시 열 수 없어요. 닫을까요?</b><div class="grid2"><button type="button" class="btn full" style="height:40px" data-act="linkAskNo">취소</button><button type="button" class="btn k full" style="height:40px" data-act="linkClose" data-id="${e.id}">닫기</button></div></div>` : `<button type="button" class="btn s" style="align-self:flex-start;border-style:dashed" data-act="linkAsk" data-id="${e.id}">지금 닫기</button>`}
+        </div>`; }).join("") || `<span style="padding:12px;border:2px dashed #121110;border-radius:10px;font-size:13px;color:#5B5650;text-align:center">받는 중인 경기 링크가 없어요. 일정을 올리면 경기마다 링크가 생겨요.</span>`}
     </div>
     ${S.d.joins.length ? `<b style="font-size:15px;margin-top:4px">승인 대기 ${S.d.joins.length}명</b>${S.d.joins.map((j) => `<div class="card" style="display:flex;align-items:center;gap:10px;padding:12px;background:#FFF1A8"><span style="flex:1;min-width:0;display:flex;flex-direction:column"><b style="font-size:15px">${esc(j.name)}</b><span class="note">${kst(j.created_at).date} 링크로 들어옴${j.message ? ", " + esc(j.message) : ""}</span></span><button type="button" class="btn s" data-act="jNo" data-u="${j.user_id}">거절</button><button type="button" class="btn s k" data-act="jYes" data-u="${j.user_id}">승인</button></div>`).join("")}` : ""}
     <b style="font-size:15px;margin-top:4px">운영진 ${admins.length}명</b>
     <div class="card" style="overflow:hidden">${admins.map((a, i) => `<div style="display:flex;align-items:center;gap:8px;padding:12px;border-top:${i ? "2px solid #EFE8DA" : "0"}"><b style="font-size:15px">${esc(a.name)}</b><span style="font-size:11px;font-weight:700;border:2px solid #121110;border-radius:6px;padding:0 6px;background:${a.role === "owner" ? "#B093E5" : "#fff"}">${a.role === "owner" ? "대표" : "운영진"}</span>${a.user_id === me ? '<span class="note">나</span>' : ""}<span style="flex:1"></span>${a.role !== "owner" && a.user_id !== me ? `<button type="button" class="btn s" data-act="adAsk" data-u="${a.user_id}">내보내기</button>` : ""}</div>`).join("")}</div>
     <div class="card" style="overflow:hidden"><a href="#/" style="display:flex;align-items:center;padding:14px;font-size:15px;font-weight:700"><span style="flex:1">다른 팀으로 바꾸기</span>${ICON.chev}</a><button type="button" data-act="logout" style="width:100%;text-align:left;padding:14px;border-top:2px solid #EFE8DA;font-size:15px;font-weight:700">로그아웃</button></div>
-    ${nav(3)}${editSheet}${kick}</div>`;
+    ${nav(4)}${editSheet}${kick}</div>`;
   };
   A.teOpen = () => { S.ui.st.edit = { name: S.d.team.name, color: S.d.team.color }; S.ui.te = S.ui.st.edit; render(); };
   A.teColor = (t) => { S.ui.st.edit.color = t.dataset.v; render(); };
@@ -357,17 +354,14 @@ export function install(C) {
 
   // ---------- 경기 등록 링크 (/g/열쇠, 로그인 없음) ----------
   V.link = async (r) => {
-    if (!S.link || S.link.token !== r.token) S.link = { token: r.token, info: await api.rpc("link_info", { p_token: r.token, p_device: deviceId() }).catch(() => ({ ok: false })), view: "choose", who: null, name: "", num: "", p1: "", p2: "", by: "" };
+    if (!S.link || S.link.token !== r.token) S.link = { token: r.token, info: await api.rpc("link_info", { p_token: r.token, p_device: deviceId() }).catch(() => ({ ok: false })), view: "form", who: "guest", name: "", num: "", p1: "", p2: "", by: "" };
     const L = S.link, info = L.info || { ok: false };
     const card = info.ok ? (() => { const k = kst(info.starts_at); return `<div class="card sh" style="display:flex;align-items:center;gap:12px;padding:14px;border-radius:14px">${teamLogo({ color: info.color, sport: info.sport }, 48)}<span style="flex:1;display:flex;flex-direction:column;gap:2px"><b style="font-size:17px">${esc(info.team)}</b><span class="bc" style="font-size:17px;font-weight:600">${k.date} ${k.dow} ${k.hm} 경기</span></span></div>`; })() : "";
     const head = `<div style="display:flex;align-items:center;gap:8px"><span class="bh" style="font-size:18px">매니볼</span><span class="note">로그인 없이 쓰는 경기 등록 링크</span></div>`;
     let body;
     if (!info.ok || L.view === "closed") body = `<div style="display:flex;flex-direction:column;align-items:center;gap:12px;padding:36px 16px;border:2px dashed #121110;border-radius:16px;background:#fff;text-align:center"><b class="bh" style="font-size:26px">마감된 링크예요</b><span style="font-size:15px;line-height:1.5;color:#5B5650">이 경기 등록이 닫혔어요.<br>운영진에게 직접 말해 주세요.</span></div>`;
-    else if (L.view === "choose") body = `<div style="display:flex;flex-direction:column;gap:12px"><h1 class="bh" style="margin:0;font-size:30px">누구를 등록하나요?</h1><span style="font-size:13px;color:#5B5650;line-height:1.5">이 경기에 만들어진 링크예요. 한 번에 한 명씩 보내요.</span>
-      ${[["player", "우리 팀 선수", "우리 팀에 새로 들어온 사람이에요. 운영진이 확인하면 선수 명단에 들어가요", "#69BA7C", kitSvg("#FFFFFF", 3.4)], ["guest", "이번 경기 용병", "이 경기에만 뛰는 사람이에요. 선수 명단에는 남지 않아요", "#FCD01A", '<span style="font-size:15px;font-weight:700">용병</span>']].map(([w, t1, t2, bg, ic]) => `<button type="button" class="card sh lift" data-act="lkWho" data-v="${w}" style="display:flex;align-items:center;gap:12px;padding:16px 14px;border-radius:14px;text-align:left"><span aria-hidden="true" style="flex:none;width:48px;height:48px;border:2px solid #121110;border-radius:12px;background:${bg};display:flex;align-items:center;justify-content:center"><span style="width:30px;height:30px;display:flex;align-items:center;justify-content:center">${ic}</span></span><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px"><b style="font-size:17px">${t1}</b><span style="font-size:12px;color:#5B5650;line-height:1.45">${t2}</span></span>${ICON.chev}</button>`).join("")}
-      <span class="note">이 링크로는 명단, 참석, 라인업 같은 팀 정보를 볼 수 없어요.</span></div>`;
     else if (L.view === "form") {
-      const isP = L.who === "player", nm = L.name.trim(), bad = nm && !KO.test(nm), byBad = !isP && L.by.trim() && !KO.test(L.by.trim());
+      const isP = false, nm = L.name.trim(), bad = nm && !KO.test(nm), byBad = !isP && L.by.trim() && !KO.test(L.by.trim());
       const ok = KO.test(nm) && !!L.p1 && (isP ? L.num !== "" : !byBad);
       const F = info.sport === "futsal";
       const kits = (F ? [["피보", 50, 15], ["아라", 20, 42], ["아라", 80, 42], ["픽소", 50, 64], ["골레이로", 50, 87]] : [["ST", 50, 10], ["LW", 16, 22], ["RW", 84, 22], ["CAM", 50, 28], ["CM", 50, 44], ["CDM", 50, 59], ["LB", 16, 66], ["RB", 84, 66], ["CB", 50, 76], ["GK", 50, 90]]).map(([code, x, y]) => {
@@ -375,7 +369,7 @@ export function install(C) {
         return `<button type="button" class="mbj" data-act="lkPos" data-v="${code}" aria-pressed="${!!rr}" aria-label="${code}${rr ? ", " + rr + "선호" : ""}" style="position:absolute;left:${x}%;top:${y}%;transform:translate(-50%,-27px);display:flex;flex-direction:column;align-items:center;border:0;background:none;padding:0"><span class="kit" style="width:58px;height:54px">${kitSvg(rr === 1 ? "#FCD01A" : rr === 2 ? "#B8E9EB" : gk ? "#F08A24" : "#FFFFFF", rr ? 3.4 : 2.6)}<span class="code" style="padding-top:${long ? 6 : 8}px;font-size:${long ? 10 : code.length === 3 || /[가-힣]/.test(code) ? 13 : 16}px">${long ? code.slice(0, 2) + "\n" + code.slice(2) : code}</span></span>${rr ? `<span style="margin-top:-2px;font-size:11px;font-weight:700;line-height:1;padding:3px 7px;border:2px solid #121110;border-radius:999px;background:${rr === 1 ? "#121110" : "#fff"};color:${rr === 1 ? "#FCD01A" : "#121110"}">${rr}선호</span>` : '<span style="height:19px"></span>'}</button>`;
       }).join("");
       body = `<div style="display:flex;flex-direction:column;gap:16px">
-        <div style="display:flex;align-items:center;gap:10px"><button type="button" class="iconbtn" style="width:40px;height:40px;border-radius:10px" data-act="lkBack" aria-label="다시 고르기">${ICON.back}</button><h1 class="bh" style="margin:0;font-size:30px">${isP ? "우리 팀 선수 등록" : "이번 경기 용병"}</h1></div>
+        <div style="display:flex;align-items:center;gap:10px"><h1 class="bh" style="margin:0;font-size:30px">경기 용병 등록</h1></div>
         <div style="display:flex;gap:10px;align-items:flex-start"><label class="field" style="flex:1;min-width:0;font-size:14px">${isP ? "이름" : "용병 이름"}<input class="inp${bad ? " bad" : ""}" style="height:52px;font-size:17px" data-f="link.name" value="${esc(L.name)}" maxlength="10" placeholder="예: 정우진" autocomplete="off"><span style="font-size:12px;font-weight:500;color:${bad ? "#C2334D" : "#5B5650"}">${bad ? "한글 2~10자로 적어 주세요" : "한글 2~10자"}</span></label>${isP ? `<label class="field" style="width:96px;font-size:14px">등번호<input class="inp bc" style="height:52px;font-size:20px" data-f="link.num" data-digits="1" inputmode="numeric" value="${esc(L.num)}" placeholder="0~99" maxlength="2"></label>` : ""}</div>
         <div style="display:flex;flex-direction:column;gap:8px"><div style="display:flex;align-items:baseline;justify-content:space-between"><b style="font-size:14px">포지션</b><span class="note">2선호는 없어도 돼요</span></div><span class="note">유니폼을 누르면 1선호, 다른 유니폼을 한 번 더 누르면 2선호예요. 고른 걸 다시 누르면 빠져요.</span>
           <div role="group" aria-label="포지션 고르기" class="pitch" style="height:${F ? 360 : 500}px;background:repeating-linear-gradient(180deg,#64A823 0 50px,#5B9A1F 50px 100px)"><span class="pl box"></span><span class="pl mid"></span><span class="pl circ" style="width:56px;height:56px;margin:-30px 0 0 -30px"></span><span class="pl pa t" style="width:130px;height:40px;margin-left:-65px"></span><span class="pl pa b" style="width:130px;height:40px;margin-left:-65px"></span>${kits}</div>
@@ -388,9 +382,8 @@ export function install(C) {
     }
     return `<div class="page pad20 nonav" style="padding-top:24px;gap:16px">${head}${card}${body}</div>`;
   };
-  A.lkWho = (t) => { Object.assign(S.link, { view: "form", who: t.dataset.v, name: "", num: "", p1: "", p2: "", by: "" }); render(); };
-  A.lkBack = () => { Object.assign(S.link, { view: "choose", who: null }); render(); };
-  A.lkAgain = () => { Object.assign(S.link, { view: "choose", who: null, name: "", num: "", p1: "", p2: "", by: "" }); render(); };
+  // 경기 등록 링크는 용병만 받는다 (선수 등록은 운영진이 선수 탭에서 직접)
+  A.lkAgain = () => { Object.assign(S.link, { view: "form", who: "guest", name: "", num: "", p1: "", p2: "", by: "" }); render(); };
   A.lkPos = (t) => {
     const L = S.link, c = t.dataset.v;
     if (L.p1 === c) { L.p1 = L.p2 || ""; L.p2 = ""; } else if (L.p2 === c) L.p2 = ""; else if (!L.p1) L.p1 = c; else L.p2 = c;
@@ -399,7 +392,7 @@ export function install(C) {
   A.lkSend = async (t) => {
     const L = S.link; if (L.sending) return; L.sending = true; t.setAttribute("aria-disabled", "true");
     try {
-      const r = await api.rpc("link_submit", { p_token: L.token, p_device: deviceId(), p_kind: L.who, p_name: L.name.trim(), p_num: L.who === "player" ? parseInt(L.num, 10) : null, p_p1: L.p1, p_p2: L.p2 || "", p_by: L.who === "guest" ? L.by.trim() : "" });
+      const r = await api.rpc("link_submit", { p_token: L.token, p_device: deviceId(), p_kind: "guest", p_name: L.name.trim(), p_num: L.who === "player" ? parseInt(L.num, 10) : null, p_p1: L.p1, p_p2: L.p2 || "", p_by: L.who === "guest" ? L.by.trim() : "" });
       if (r && r.ok) { L.doneLine = L.who === "player" ? `${L.name.trim()} (${parseInt(L.num, 10)}번, ${L.p1}${L.p2 ? "/" + L.p2 : ""}). 운영진이 확인하면 선수 명단에 들어가요.` : `${L.name.trim()} (${L.p1}${L.p2 ? "/" + L.p2 : ""})${L.by.trim() ? ", " + L.by.trim() + " 지인" : ""}. 운영진 화면에 올라갔어요.`; L.view = "done"; }
       else if (r && r.bad) toast("적은 내용을 다시 확인해 주세요");
       else if (r && r.full) toast("이 경기 링크로 더 받을 수 없어요. 운영진에게 말해 주세요");

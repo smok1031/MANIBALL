@@ -2,7 +2,7 @@
 import { S, esc, toast, kst, evTitle, errText, activePlayers, att, render, api, QN, formsFor, zonesFor, gkLine, build, fitOf, JERSEY } from "./main.js";
 
 export function installLineup(C, H) {
-  const { V, A, ICON, back, kitSvg, sheet } = C;
+  const { V, A, ICON, back, kitSvg, sheet, nav } = C;
   const { tid, sport, fs, evById, guestsOf } = H;
 
   function people(e) {
@@ -51,10 +51,22 @@ export function installLineup(C, H) {
   }
   const zoneOf = (zones, x, y, cur) => { const z = zones.find((r) => x >= r[1] && x < r[3] && y >= r[2] && y < r[4]); return z ? z[0] : cur; };
 
+  // 포메이션 탭: 다가오는 경기(시작 6시간 뒤까지)를 골라 라인업을 짠다
+  function evChips(list, curId) {
+    if (!list.length) return "";
+    return `<div role="group" aria-label="경기 고르기" class="evchips">${list.map((x) => { const k = kst(x.starts_at), on = x.id === curId;
+      return `<a href="#/t/${tid()}/lineup/${x.id}" class="evchip${on ? " on" : ""}" ${on ? 'aria-current="true"' : ""}><b class="bc">${k.date} ${k.dow}</b><span>${esc(evTitle(x))}</span></a>`; }).join("")}</div>`;
+  }
   V.lineup = (r) => {
-    const e = evById(r.eid);
-    if (!e) return "";
+    const now = Date.now();
+    const up = S.d.events.filter((x) => new Date(x.starts_at).getTime() > now - 6 * 3600000).sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at));
+    if (!r.eid && up.length) r.eid = up[0].id;
+    const e = r.eid ? evById(r.eid) : null;
+    const list = e && !up.some((x) => x.id === e.id) ? [e].concat(up) : up;
+    const head = (sub, btn) => `<header class="hdr"><span style="flex:1;min-width:0;display:flex;flex-direction:column"><h1 class="h1 s24">포메이션</h1><span style="font-size:12px">${sub}</span></span>${btn || ""}</header>${evChips(list, e && e.id)}`;
+    if (!e) return `<div class="page">${head("다가오는 경기가 없어요")}<div class="card" style="padding:16px;display:flex;flex-direction:column;gap:8px"><b style="font-size:16px">다가오는 경기가 없어요</b><span class="note">일정 탭에서 일정을 올리면 여기서 쿼터별로 자동 배치돼요.</span></div>${nav(2)}</div>`;
     const M = model(e), { pp, st, F, Q, forms, zones, byId, fits, best, fi, q, asg, SL, restP, pins } = M;
+    if (!pp.length) return `<div class="page">${head("참석 입력 전")}<div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px;align-items:flex-start"><b style="font-size:16px">아직 참석 입력 전이에요</b><span class="note">일정 탭에서 이 경기 참석을 넣으면 여기서 쿼터별로 자동 배치돼요.</span><a href="#/t/${tid()}/e/${e.id}" class="btn y s" style="text-decoration:none">참석 입력하러 가기</a></div>${nav(2)}</div>`;
     const isPinned = (si) => pins[q + "_" + si] != null;
     const nLate = pp.filter((p) => p.qs.length < Q).length, nG = pp.filter((p) => p.guest).length;
     const sub = "참석 " + pp.length + "명" + (nLate || nG ? " (" + [nLate ? "늦참 " + nLate : "", nG ? "용병 " + nG : ""].filter(Boolean).join(", ") + ")" : "");
@@ -68,11 +80,10 @@ export function installLineup(C, H) {
     const counts = {}; M.plan.forEach((a) => Object.values(a).forEach((id) => { counts[id] = (counts[id] || 0) + 1; }));
     const table = pp.map((p, i) => `<div style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:${i ? "2px solid #EFE8DA" : "0"}"><span style="flex:1;min-width:0;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(p.name)}${p.guest ? " (용병)" : ""}</span><span style="display:flex;gap:3px">${M.plan.map((a, qi) => { const on = Object.values(a).map(String).includes(String(p.id)), here = p.qs.includes(qi + 1); return `<span style="width:${Q > 4 ? 12 : 18}px;height:14px;border-radius:3px;border:2px ${here ? "solid" : "dashed"} #121110;background:${on ? "#121110" : "#fff"}"></span>`; }).join("")}</span><b class="bc" style="width:22px;text-align:right;font-size:18px">${counts[p.id] || 0}</b></div>`).join("");
     return `<div class="page">
-    <header class="hdr">${back(`#/t/${tid()}/e/${e.id}`, "참석 입력으로")}<span style="flex:1;min-width:0;display:flex;flex-direction:column"><h1 class="h1 s24">라인업</h1><span style="font-size:12px">${sub}</span></span><button type="button" class="btn s" style="height:40px" data-act="luReroll">다시 자동 배치</button></header>
+    ${head(sub, '<button type="button" class="btn s" style="height:40px" data-act="luReroll">다시 자동 배치</button>')}
     ${F ? `<div style="display:flex;align-items:center;gap:8px"><span class="lbl" style="flex:none">몇 대 몇</span><div role="group" aria-label="몇 대 몇" style="display:flex;gap:6px">${[4, 5, 6].map((z) => `<button type="button" data-act="luSize" data-v="${z}" aria-pressed="${st.size === z}" class="bc" style="height:36px;padding:0 12px;border:2px solid #121110;border-radius:10px;font-size:16px;font-weight:700;background:${st.size === z ? "#121110" : "#fff"};color:${st.size === z ? "#fff" : "#121110"}">${z}대${z}</button>`).join("")}</div></div>` : ""}
     <div style="display:flex;align-items:center;gap:8px"><span class="lbl" style="flex:none">포메이션</span><button type="button" class="lift" data-act="luForms" aria-haspopup="dialog" aria-label="포메이션 바꾸기, 지금 ${esc(forms[fi].name)} 맞는 정도 ${fits[fi]}%" style="flex:none;height:40px;padding:0 10px 0 12px;display:inline-flex;align-items:center;gap:8px;border:2px solid #121110;border-radius:10px;background:#FCD01A;box-shadow:3px 3px 0 #121110"><b class="bc" style="font-size:20px;line-height:1;white-space:nowrap">${esc(forms[fi].name)}</b><span style="font-size:11px;font-weight:700">${fits[fi]}%</span><span aria-hidden="true" style="width:20px;height:20px;border-radius:50%;background:#121110;display:flex;align-items:center;justify-content:center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FCD01A" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span></button><span style="flex:1;min-width:0;font-size:12px;color:#5B5650;line-height:1.35">${fi === best ? "참석 인원에 가장 잘 맞아요" : "추천은 " + esc(forms[best].name) + " (" + fits[best] + "%)"}</span></div>
     <div role="group" aria-label="쿼터" style="display:grid;grid-template-columns:repeat(${Q},minmax(0,1fr));gap:4px">${Array.from({ length: Q }, (_, i) => `<button type="button" data-act="luQ" data-v="${i}" aria-pressed="${i === q}" class="bc" style="height:36px;border:2px solid #121110;border-radius:8px;font-size:16px;font-weight:700;background:${i === q ? "#121110" : "#fff"};color:${i === q ? "#fff" : "#121110"}">${i + 1}Q</button>`).join("")}</div>
-    ${pp.length ? "" : `<div class="card empty" style="border-style:dashed">참석한 사람이 없어요. 참석 입력에서 먼저 참석을 넣어 주세요.</div>`}
     <div class="pitch" id="court" style="height:560px"><span class="pl box"></span><span class="pl mid"></span><span class="pl circ"></span><span class="pl pa t"></span><span class="pl pa b"></span>${zoneHtml}${slots}</div>
     ${M.LAY ? `<div style="display:flex;align-items:center;gap:8px;font-size:13px"><button type="button" class="btn s" data-act="luResetLay">기본 배치로</button><span class="note">이 쿼터만 자리를 옮겼어요</span></div>` : ""}
     <span class="note">유니폼을 누르면 이 쿼터에 고정하거나 다른 사람으로 바꿀 수 있어요. 끌어서 구역 선을 넘기면 지금 쿼터의 포지션이 바뀌어요. 핀과 하늘색 이름표는 고정, 회색 이름표는 선호 밖 포지션, 주황 유니폼은 골키퍼예요.</span>
@@ -80,7 +91,7 @@ export function installLineup(C, H) {
     <div class="card sh" style="overflow:hidden"><div style="display:flex;align-items:center;padding:8px 12px;background:#121110;color:#FBF7EF;font-size:12px;font-weight:700"><span style="flex:1">출전 쿼터</span><span>이번 경기</span></div>${table || '<div class="empty">아직 없어요</div>'}</div>
     <div style="display:flex;gap:10px"><button type="button" class="btn" style="height:52px;border-radius:14px;font-size:15px" data-act="luPhoto">사진으로 저장</button><button type="button" class="btn y" style="flex:1;height:52px;border-radius:14px;font-size:16px;box-shadow:4px 4px 0 #121110" data-act="luSave">이 라인업 저장</button></div>
     ${st.note ? `<span class="note">${esc(st.note)}</span>` : ""}
-    ${sheetHtml(M)}
+    ${nav(2)}${sheetHtml(M)}
   </div>`;
   };
 

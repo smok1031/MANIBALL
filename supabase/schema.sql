@@ -315,7 +315,7 @@ begin
   return json_build_object('ok', true, 'team', t.name, 'color', t.color, 'sport', t.sport, 'starts_at', e.starts_at);
 end $$;
 
--- 경기 등록 링크로 보내기: 용병 한 명 또는 우리 팀 선수 신청 한 명만
+-- 경기 등록 링크로 보내기: 용병 한 명만 (선수 등록은 받지 않는다)
 -- 같은 기기에서 3초 안에 4번 이상이면 그 기기를 영구 차단하고 그 기기에서 온 등록을 모두 지운다
 create or replace function public.link_submit(p_token text, p_device text, p_kind text, p_name text, p_num int, p_p1 text, p_p2 text, p_by text) returns json
 language plpgsql volatile security definer set search_path = public, extensions as $$
@@ -350,12 +350,6 @@ begin
     if (select count(*) from public.guests where event_id = e.id and via_link) >= 30 then return json_build_object('ok', false, 'full', true); end if;
     if not exists (select 1 from public.guests where event_id = e.id and name = nm) then
       insert into public.guests (event_id, team_id, name, p1, p2, by_name, via_link, device_hash) values (e.id, e.team_id, nm, p_p1, p2, byn, true, dev);
-    end if;
-  elsif p_kind = 'player' then
-    if p_num is null or p_num < 0 or p_num > 99 then return json_build_object('ok', false, 'bad', true); end if;
-    if (select count(*) from public.player_requests where event_id = e.id) >= 30 then return json_build_object('ok', false, 'full', true); end if;
-    if not exists (select 1 from public.player_requests where team_id = e.team_id and name = nm and num = p_num) then
-      insert into public.player_requests (team_id, event_id, name, num, p1, p2, device_hash) values (e.team_id, e.id, nm, p_num, p_p1, p2, dev);
     end if;
   else
     return json_build_object('ok', false, 'bad', true);
@@ -395,3 +389,13 @@ alter default privileges for role postgres in schema public revoke execute on fu
 -- 추가 제한
 alter table public.lineups add constraint lineups_size check (octet_length(data::text) < 200000);
 alter table public.events add constraint events_close_at check (close_mode <> 'custom' or close_at is not null);
+
+-- 닫힌 경기 링크는 다시 열 수 없다 (스위치로 닫았거나 닫히는 때가 지났으면 계속 닫힘)
+create or replace function public.mb_link_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if not old.link_open or now() >= public.mb_link_closes(old) then new.link_open := false; end if;
+  return new;
+end $$;
+create trigger events_link_guard before update on public.events for each row execute function public.mb_link_guard();
+revoke execute on function public.mb_link_guard() from public, anon, authenticated;

@@ -71,6 +71,7 @@ export function route() {
     if (h[2] === "e" && h[3] === "new") return { name: "event", tid, eid: null };
     if (h[2] === "e" && h[3] && h[4] === "edit") return { name: "event", tid, eid: h[3] };
     if (h[2] === "e" && h[3] && h[4] === "lineup") return { name: "lineup", tid, eid: h[3] };
+    if (h[2] === "lineup") return { name: "lineup", tid, eid: h[3] || null };
     if (h[2] === "e" && h[3]) return { name: "attend", tid, eid: h[3] };
     if (h[2] === "roster") return { name: "roster", tid };
     if (h[2] === "record" && h[3]) return { name: "recdetail", tid, eid: h[3] };
