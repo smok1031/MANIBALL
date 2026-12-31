@@ -49,8 +49,9 @@ a{color:inherit;text-decoration:none}
 .inp.bad{border-color:var(--red);background:#FFF4EF}
 textarea.inp{height:auto;min-height:76px;padding:10px 12px;resize:none}
 .field{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:700}
-.when{display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:10px}
-@media (max-width:350px){.when{grid-template-columns:minmax(0,1fr)}} /* 좁은 폰에서는 날짜와 시작을 위아래로 */
+.when{display:grid;grid-template-columns:minmax(0,1fr) 146px;gap:10px}
+.when .inp{padding:0 8px}
+@media (max-width:350px){.when{grid-template-columns:minmax(0,1fr)}.when .inp{padding:0 12px}} /* 좁은 폰에서는 날짜와 시작을 위아래로, 글자 시작선은 다른 칸과 맞춘다 */
 .err{font-size:12px;font-weight:700;color:var(--red)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{height:36px;padding:0 12px;border:2px solid var(--ink);border-radius:10px;font-size:14px;font-weight:700;background:#fff}
