@@ -1,5 +1,5 @@
 /* 매니볼 운영진 앱: 시안(운영진 전용 시안 [휴대폰])의 디자인 그대로 */
-:root{--ink:#121110;--paper:#FBF7EF;--line:#EFE8DA;--y:#FCD01A;--sub:#5B5650;--mute:#9C9488;--teal:#14BBC2;--green:#69BA7C;--pink:#E48398;--purple:#B093E5;--sky:#B8E9EB;--cream:#FFF1A8;--red:#C2334D}
+:root{--ink:#121110;--paper:#FBF7EF;--line:#EFE8DA;--y:#FCD01A;--sub:#5B5650;--mute:#6F685F;--teal:#14BBC2;--green:#69BA7C;--pink:#E48398;--purple:#B093E5;--sky:#B8E9EB;--cream:#FFF1A8;--red:#C2334D}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);font-family:'IBM Plex Sans KR',sans-serif;-webkit-text-size-adjust:100%}
 body{word-break:keep-all;overflow-wrap:anywhere;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
@@ -28,6 +28,7 @@ a{color:inherit;text-decoration:none}
 .lbl{font-size:12px;font-weight:700}
 .note{font-size:12px;color:var(--sub);line-height:1.5}
 .sub{color:var(--sub)}
+.cut{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .iconbtn{width:44px;height:44px;flex:none;display:flex;align-items:center;justify-content:center;border:2px solid var(--ink);border-radius:12px;background:#fff}
 .btn{height:44px;padding:0 14px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border:2px solid var(--ink);border-radius:12px;background:#fff;font-size:14px;font-weight:700;flex:none}
 .btn.y{background:var(--y);box-shadow:3px 3px 0 var(--ink)}
@@ -41,11 +42,15 @@ a{color:inherit;text-decoration:none}
 .lift:active{transform:translate(-1px,-1px);box-shadow:2px 2px 0 var(--ink)!important}
 .lift[aria-disabled="true"]:hover,.lift[aria-disabled="true"]:active{transform:none;box-shadow:none!important}
 .card{border:2px solid var(--ink);border-radius:12px;background:#fff}
+.score{display:flex;align-items:center;justify-content:center;gap:14px;padding:14px 12px;border-radius:14px}
+@media (max-width:359px){.score{gap:6px}}
 .card.sh{box-shadow:4px 4px 0 var(--ink)}
 .inp{height:48px;width:100%;border:2px solid var(--ink);border-radius:12px;padding:0 12px;font-size:16px;background:#fff;outline:none}
 .inp.bad{border-color:var(--red);background:#FFF4EF}
 textarea.inp{height:auto;min-height:76px;padding:10px 12px;resize:none}
 .field{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:700}
+.when{display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:10px}
+@media (max-width:350px){.when{grid-template-columns:minmax(0,1fr)}} /* 좁은 폰에서는 날짜와 시작을 위아래로 */
 .err{font-size:12px;font-weight:700;color:var(--red)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{height:36px;padding:0 12px;border:2px solid var(--ink);border-radius:10px;font-size:14px;font-weight:700;background:#fff}
@@ -114,3 +119,13 @@ textarea.inp{height:auto;min-height:76px;padding:10px 12px;resize:none}
 .evchip b{font-size:17px;line-height:1}
 .evchip span{font-size:13px;font-weight:700;white-space:nowrap}
 .evchip.on{background:#F4A259;box-shadow:3px 3px 0 var(--ink)}
+/* 같은 이름 확인 카드 */
+.dup{overflow:hidden}
+.duph{display:flex;flex-direction:column;gap:4px;padding:14px 12px;background:#FFF1A8;border-bottom:2px solid #121110}
+.dup table{width:100%;border-collapse:collapse;table-layout:fixed}
+.dup th,.dup td{padding:9px 6px;font-size:14px;line-height:1.4;font-weight:700;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.dup tbody tr{border-top:2px solid #EFE8DA}
+.dup thead td,.dup th[scope=row]{width:88px;padding-left:12px}
+.dup th[scope=row]{white-space:nowrap;font-size:13px;font-weight:400;color:#5B5650}
+.dup thead th{font-size:13px}
+.dupb{display:flex;flex-direction:column;gap:8px;padding:12px;border-top:2px solid #121110}

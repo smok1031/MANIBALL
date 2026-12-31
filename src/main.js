@@ -5,7 +5,11 @@ import { KAKAO_KEY } from "./config.js";
 import { POS, QN, formsFor, zonesFor, gkLine, build, fitOf, effMin, JERSEY } from "./lineup.js";
 import { V } from "./views.js";
 
-const BASE = "/MANIBALL/";
+const BASE = "/"; // 매니볼만 쓰는 주소(fcsoccer.github.io)의 맨 앞. 주소가 바뀌면 vite.config.js와 서버의 mb_origin_ok도 함께 바꾼다
+// 미리보기(vite build --mode preview): 가짜 자료로만 돌고 주소창, 카카오, 서버를 쓰지 않는다. 실제 사이트 묶음에는 들어가지 않는다
+export const PV = import.meta.env.MODE === "preview";
+export let loc = location;
+export let pv = null;
 const app = document.getElementById("app");
 export const S = { session: null, teams: [], counts: {}, nextEv: {}, d: null, ui: {}, lu: {}, link: null, inv: null, busy: false };
 
@@ -22,17 +26,20 @@ export function kst(iso) {
   return { ymd: d.getUTCFullYear() + "-" + p(d.getUTCMonth() + 1) + "-" + p(d.getUTCDate()), date: p(d.getUTCMonth() + 1) + "." + p(d.getUTCDate()), dow: DOW[d.getUTCDay()], hm: p(d.getUTCHours()) + ":" + p(d.getUTCMinutes()) };
 }
 export const toIso = (ymd, hm) => new Date(ymd + "T" + hm + ":00+09:00").toISOString();
+// 직접 정한 닫히는 때는 경기 시작 하루 뒤까지 (서버의 mb_link_closes와 같게)
+export const lastClose = (e) => new Date(e.starts_at).getTime() + 86400000;
 export function closesAt(e) {
   const s = new Date(e.starts_at).getTime();
   if (e.close_mode === "hour") return s - 3600000;
   if (e.close_mode === "eve") return new Date(toIso(kst(new Date(s - 86400000).toISOString()).ymd, "22:00")).getTime();
-  if (e.close_mode === "custom" && e.close_at) return new Date(e.close_at).getTime();
+  if (e.close_mode === "custom" && e.close_at) return Math.min(new Date(e.close_at).getTime(), lastClose(e));
   return s;
 }
 export const linkOpen = (e) => e.link_open && Date.now() < closesAt(e);
 export const evTitle = (e) => (e.kind === "inner" ? "내전" : "매칭" + (e.opponent ? " vs " + e.opponent : ""));
-export const linkUrl = (e) => location.origin + BASE + "g/" + e.link_token;
-export const inviteUrl = (t) => location.origin + BASE + "j/" + t.invite_token;
+const HOME = PV ? "https://미리보기라-열리지-않는-링크/" : location.origin + BASE;
+export const linkUrl = (e) => HOME + "g/" + e.link_token;
+export const inviteUrl = (t) => HOME + "j/" + t.invite_token;
 export const shortUrl = (u) => u.replace(/^https?:\/\//, "");
 export async function copy(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch (e) {
@@ -51,18 +58,25 @@ export function errText(e) {
   const m = String((e && (e.message || e.error_description)) || e || "");
   if (/players_num_active|duplicate key/.test(m)) return "같은 등번호가 이미 있어요";
   if (/JWT|auth|login/i.test(m)) return "로그인이 풀렸어요. 다시 로그인해 주세요";
-  if (/Failed to fetch|NetworkError|network/i.test(m)) return "인터넷 연결을 확인해 주세요";
+  if (/Failed to fetch|NetworkError|network|Load failed/i.test(m)) return "인터넷 연결을 확인해 주세요"; // Load failed는 아이폰 사파리
+  if (/close past/.test(m)) return "지난 시각으로는 정할 수 없어요";
+  if (/close far/.test(m)) return "경기 시작 하루 뒤까지만 정할 수 있어요";
+  if (/start far/.test(m)) return "경기 날짜는 2년 안으로 정해 주세요";
+  if (/start old/.test(m)) return "경기 날짜는 2000년부터 정할 수 있어요";
+  if (/goals over score/.test(m)) return "우리 점수를 먼저 올려 주세요";
+  if (/score below goals/.test(m)) return "입력한 골보다 낮출 수 없어요. 골을 먼저 지워 주세요";
+  if (/not admin/.test(m)) return "이 팀 운영진만 할 수 있어요";
   return "저장하지 못했어요. 잠시 뒤 다시 해 주세요";
 }
 
 // ---------- 주소 ----------
 export function route() {
-  const path = location.pathname.startsWith(BASE) ? location.pathname.slice(BASE.length) : "";
+  const path = loc.pathname.startsWith(BASE) ? loc.pathname.slice(BASE.length) : "";
   let m = path.match(/^g\/([A-Za-z0-9]{10,40})\/?$/);
   if (m) return { name: "link", token: m[1] };
   m = path.match(/^j\/([A-Za-z0-9]{10,40})\/?$/);
   if (m) return { name: "invite", token: m[1] };
-  const h = (location.hash || "#/").slice(1).split("/").filter(Boolean);
+  const h = (loc.hash || "#/").slice(1).split("/").filter(Boolean);
   if (!h.length) return { name: "teams" };
   if (h[0] === "new") return { name: "newteam" };
   if (h[0] === "t" && h[1]) {
@@ -81,13 +95,14 @@ export function route() {
   return { name: "teams" };
 }
 export function go(hash) {
-  if (location.pathname !== BASE) { location.href = BASE + hash; return; }
-  if (location.hash === hash) render(); else location.hash = hash;
+  if (loc.pathname !== BASE) { loc.href = BASE + hash; return; }
+  if (loc.hash === hash) render(); else loc.hash = hash;
 }
 
 // ---------- 로그인 (카카오) ----------
 const KAKAO_REDIRECT = location.origin + BASE;
 export async function kakaoStart() {
+  if (PV) { pv.kakao(); return; }
   const st = { state: rand(24), nonce: rand(24) };
   sessionStorage.setItem("mb-kakao", JSON.stringify(st));
   sessionStorage.setItem("mb-next", location.pathname + location.hash);
@@ -103,7 +118,7 @@ async function kakaoFinish(qs) {
   if (!r.ok || !tok.id_token) throw new Error("token");
   await api.signInWithIdToken({ provider: "kakao", token: tok.id_token, access_token: tok.access_token, nonce: st.nonce });
 }
-export async function logout() { await api.signOut(); S.session = null; S.teams = []; S.d = null; ls.del("mb-team"); location.href = BASE; }
+export async function logout() { await api.signOut(); S.session = null; S.teams = []; S.d = null; ls.del("mb-team"); loc.href = BASE; }
 
 // ---------- 데이터 ----------
 export async function loadTeams() {
@@ -154,7 +169,7 @@ async function draw() {
   if (r.name === "newteam") { app.innerHTML = V.newteam(); return; }
   if (!S.teams.length) await loadTeams();
   const d = await loadTeam(r.tid);
-  if (!d) { location.hash = "#/"; return; }
+  if (!d) { loc.hash = "#/"; return; }
   const view = V[r.name];
   app.innerHTML = view ? view(r) : V.teams();
   if (V.after && V.after[r.name]) V.after[r.name](r);
@@ -172,13 +187,23 @@ function allowedPath() {
   return false;
 }
 async function boot() {
+  if (PV) {
+    pv = await import("./preview.js");
+    loc = pv.loc;
+    await api.init();
+    S.session = await api.session();
+    pv.start(() => { S.ui = {}; render(); });
+    return;
+  }
+  // 다른 사이트의 틀(iframe) 안에서는 서버에서 아무것도 불러오지 않고 앱을 그리지 않는다 (GitHub Pages는 막는 헤더를 못 보낸다)
+  if (window.top !== window.self) { app.innerHTML = '<div class="boot">매니볼은 다른 사이트 안에서 열 수 없어요. 매니볼 주소를 직접 열어 주세요.</div>'; return; }
   if (!allowedPath()) return;
   await api.init();
   const qs = new URLSearchParams(location.search);
   if (qs.get("state") && (qs.get("code") || qs.get("error"))) {
     let next = sessionStorage.getItem("mb-next") || "";
     sessionStorage.removeItem("mb-next");
-    if (!/^\/MANIBALL\/[A-Za-z0-9/#_-]*$/.test(next)) next = BASE;
+    if (!/^\/(?!\/)[A-Za-z0-9/#_-]*$/.test(next)) next = BASE; // 다른 사이트로 넘어가는 //주소는 받지 않는다
     try { await kakaoFinish(qs); location.replace(next); } catch (e) { location.replace(BASE + "?login_error=1"); }
     return;
   }

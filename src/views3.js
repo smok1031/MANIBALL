@@ -1,5 +1,5 @@
 // 라인업 자동 배치 (시안의 동작 그대로: 쿼터별 배치, 고정, 바꾸기, 쉬는 사람 넣기, 끌어 옮기기, 포메이션 팝업)
-import { S, esc, toast, kst, evTitle, errText, activePlayers, att, render, api, QN, formsFor, zonesFor, gkLine, build, fitOf, effMin, JERSEY } from "./main.js";
+import { S, esc, toast, kst, evTitle, errText, activePlayers, att, render, api, PV, pv, POS, QN, formsFor, zonesFor, gkLine, build, fitOf, effMin, JERSEY } from "./main.js";
 
 export function installLineup(C, H) {
   const { V, A, ICON, back, kitSvg, sheet, nav } = C;
@@ -11,6 +11,23 @@ export function installLineup(C, H) {
       .map((p) => { const a = att(e.id, p.id); return { id: p.id, name: p.name, p1: p.p1, p2: p.p2 || "", qs: a.status === "late" && a.quarters && a.quarters.length ? a.quarters.slice().sort() : all, guest: false }; });
     return ps.concat(guestsOf(e.id).map((g) => ({ id: g.id, name: g.name, p1: g.p1, p2: g.p2 || "", qs: all, guest: true })));
   }
+  // 저장된 라인업은 믿지 않고 값을 하나씩 확인한다. 자리 값은 숫자로만 바꿔 쓴다
+  const obj = (x) => (x && typeof x === "object" && !Array.isArray(x) ? x : {});
+  const pct = (v) => { const n = Number(v); return v != null && Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : null; };
+  function cleanLay(q) {
+    const out = {};
+    Object.entries(obj(q)).forEach(([k, list]) => {
+      if (!Array.isArray(list)) return;
+      out[k] = list.slice(0, 11).map((s) => {
+        const o = {}, x = pct(obj(s).x), y = pct(obj(s).y);
+        if (POS[sport()].includes(obj(s).code)) o.code = s.code;
+        if (x != null && y != null) { o.x = x; o.y = y; }
+        return o;
+      });
+    });
+    return out;
+  }
+  const cleanPins = (p) => { const out = {}; Object.entries(obj(p)).forEach(([k, v]) => { out[k] = obj(v); }); return out; };
   const sig = (pp) => pp.map((p) => p.id + ":" + p.qs.join("")).sort().join("|");
 
   function state(e, pp) {
@@ -20,8 +37,8 @@ export function installLineup(C, H) {
       const saved = S.d.lineups.find((l) => l.event_id === e.id);
       if (saved && saved.data) {
         const d = saved.data;
-        st.size = d.size || 5; st.form = d.form; st.seed = d.seed || 0; st.qlay = d.qlay || {}; st.pins = d.pins || {};
-        if (d.sig === sig(pp) && Array.isArray(d.plan)) { st.plan = d.plan; st.key = d.key; st.note = "저장한 라인업이에요 (" + kst(saved.updated_at).date + " " + kst(saved.updated_at).hm + ")"; }
+        st.size = [4, 5, 6].includes(d.size) ? d.size : 5; st.form = Number.isInteger(d.form) && d.form >= 0 ? d.form : null; st.seed = Number.isFinite(d.seed) ? d.seed : 0; st.qlay = cleanLay(d.qlay); st.pins = cleanPins(d.pins);
+        if (d.sig === sig(pp) && Array.isArray(d.plan)) { st.plan = d.plan.map(obj); st.key = d.key; st.note = "저장한 라인업이에요 (" + kst(saved.updated_at).date + " " + kst(saved.updated_at).hm + ")"; }
         else st.note = "저장한 뒤 참석이 바뀌어서 다시 배치했어요. 마음에 들면 다시 저장해 주세요.";
       }
     }
@@ -66,18 +83,18 @@ export function installLineup(C, H) {
     if (!r.eid && up.length) r.eid = up[0].id;
     const e = r.eid ? evById(r.eid) : null;
     const list = e && !up.some((x) => x.id === e.id) ? [e].concat(up) : up;
-    const head = (sub, btn) => `<header class="hdr"><span style="flex:1;min-width:0;display:flex;flex-direction:column"><h1 class="h1 s24">포메이션</h1><span style="font-size:12px">${sub}</span></span>${btn || ""}</header>${evChips(list, e && e.id)}`;
+    const head = (sub, btn) => `<header class="hdr"><span style="flex:1;min-width:0;display:flex;flex-direction:column"><h1 class="h1">포메이션</h1><span style="font-size:12px">${sub}</span></span>${btn || ""}</header>${evChips(list, e && e.id)}`;
     if (!e) return `<div class="page">${head("다가오는 경기가 없어요")}<div class="card" style="padding:16px;display:flex;flex-direction:column;gap:8px"><b style="font-size:16px">다가오는 경기가 없어요</b><span class="note">일정 탭에서 일정을 올리면 여기서 쿼터별로 자동 배치돼요.</span></div>${nav(2)}</div>`;
     const M = model(e), { pp, st, F, Q, forms, zones, byId, fits, best, fi, q, asg, SL, restP, pins } = M;
     if (!pp.length) return `<div class="page">${head("참석 입력 전")}<div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px;align-items:flex-start"><b style="font-size:16px">아직 참석 입력 전이에요</b><span class="note">일정 탭에서 이 경기 참석을 넣으면 여기서 쿼터별로 자동 배치돼요.</span><a href="#/t/${tid()}/e/${e.id}" class="btn y s" style="text-decoration:none">참석 입력하러 가기</a></div>${nav(2)}</div>`;
     const isPinned = (si) => pins[q + "_" + si] != null;
     const nLate = pp.filter((p) => p.qs.length < Q).length, nG = pp.filter((p) => p.guest).length;
     const sub = "참석 " + pp.length + "명" + (nLate || nG ? " (" + [nLate ? "늦참 " + nLate : "", nG ? "용병 " + nG : ""].filter(Boolean).join(", ") + ")" : "");
-    const fitPx = (t) => { const u = [...String(t)].reduce((acc, c) => acc + (/[가-힣]/.test(c) ? 0.95 : 0.74), 0) || 1; return Math.max(10, Math.min(16, Math.floor(37 / u))); };
+    const fitPx = (t) => { const u = [...String(t)].reduce((acc, c) => acc + (/[가-힣]/.test(c) ? 0.95 : 0.74), 0) || 1; return Math.max(10, Math.min(16, Math.floor((F ? 37 : 33) / u))); };
     const slots = SL.map((s, si) => {
       const p = byId[asg[si]], code = s.code, isSel = !!(st.sheet && st.sheet.slot === si), off = !!(p && p.p1 !== code && p.p2 !== code), pinned = isPinned(si) && !!p, two = [...code].length >= 4;
       const pinSvg = pinned ? '<svg width="22" height="26" viewBox="0 0 22 26" aria-hidden="true" style="position:absolute;left:8px;top:-3px;z-index:3;overflow:visible;pointer-events:none"><ellipse cx="13.5" cy="22.6" rx="6" ry="2" fill="rgba(18,17,16,.3)"/><ellipse cx="8" cy="23" rx="2.2" ry="1.2" fill="#121110"/><g transform="rotate(22 8 23)"><line x1="8" y1="14" x2="8" y2="23" stroke="#121110" stroke-width="2" stroke-linecap="round"/><path d="M4 14h8l-1.5-4V6.5h1V4.5h-7v2h1V10z" fill="#14BBC2" stroke="#121110" stroke-width="1.6" stroke-linejoin="round"/></g></svg>' : "";
-      return `<button type="button" class="kitbtn${isSel ? " sel" : ""}" data-act="luSlot" data-si="${si}" aria-label="${esc(code)} 자리 ${esc(p ? p.name : "빈자리")}${pinned ? ", 고정" : ""}" style="left:${s.x}%;top:${s.y}%"><span class="kit" style="width:72px;height:67px">${pinSvg}${kitSvg(si === 0 ? "#F08A24" : "#FFFFFF", isSel ? 3.4 : 1.9)}<span class="code" style="padding-top:17px;white-space:${two ? "pre-line" : "nowrap"};font-size:${two ? 12 : fitPx(code)}px">${esc(two ? code.slice(0, 2) + "\n" + code.slice(2) : code)}</span></span><span class="ntag${isSel ? " sel" : pinned ? " pin" : off ? " off" : !p ? " empty" : ""}">${p && p.guest ? '<span class="gdot" aria-hidden="true">용</span>' : ""}${esc(p ? p.name : "빈자리")}</span></button>`;
+      return `<button type="button" class="kitbtn${isSel ? " sel" : ""}" data-act="luSlot" data-si="${si}" aria-label="${esc(code)} 자리 ${esc(p ? p.name : "빈자리")}${pinned ? ", 고정" : ""}" style="left:${s.x}%;top:${s.y}%"><span class="kit" style="${F ? "width:72px;height:67px" : "width:64px;height:60px"}">${pinSvg}${kitSvg(si === 0 ? "#F08A24" : "#FFFFFF", isSel ? 3.4 : 1.9)}<span class="code" style="padding-top:${F ? 17 : 15}px;white-space:${two ? "pre-line" : "nowrap"};font-size:${two ? 12 : fitPx(code)}px">${esc(two ? code.slice(0, 2) + "\n" + code.slice(2) : code)}</span></span><span class="ntag${isSel ? " sel" : pinned ? " pin" : off ? " off" : !p ? " empty" : ""}">${p && p.guest ? '<span class="gdot" aria-hidden="true">용</span>' : ""}${esc(p ? p.name : "빈자리")}</span></button>`;
     }).join("");
     const zoneHtml = zones.map((z) => `<span class="zone" data-z="${esc(z[0])}" style="display:none;left:${z[1]}%;top:${z[2]}%;width:${z[3] - z[1]}%;height:${z[4] - z[2]}%"><span>${esc(z[0])}</span></span>`).join("");
     const counts = {}; M.plan.forEach((a) => Object.values(a).forEach((id) => { counts[id] = (counts[id] || 0) + 1; }));
@@ -96,12 +113,12 @@ export function installLineup(C, H) {
     ${minHtml}
     <div role="group" aria-label="쿼터" style="display:grid;grid-template-columns:repeat(${Q},minmax(0,1fr));gap:4px">${Array.from({ length: Q }, (_, i) => `<button type="button" data-act="luQ" data-v="${i}" aria-pressed="${i === q}" class="bc" style="height:36px;border:2px solid #121110;border-radius:8px;font-size:16px;font-weight:700;background:${i === q ? "#121110" : "#fff"};color:${i === q ? "#fff" : "#121110"}">${i + 1}Q</button>`).join("")}</div>
     <div class="pitch" id="court" style="height:560px"><span class="pl box"></span><span class="pl mid"></span><span class="pl circ"></span><span class="pl pa t"></span><span class="pl pa b"></span>${zoneHtml}${slots}</div>
+    <div style="display:flex;gap:10px"><button type="button" class="btn" style="height:52px;border-radius:14px;font-size:15px" data-act="luPhoto">사진으로 저장</button><button type="button" class="btn y" style="flex:1;height:52px;border-radius:14px;font-size:16px;box-shadow:4px 4px 0 #121110" data-act="luSave">이 라인업 저장</button></div>
+    ${st.note ? `<span class="note">${esc(st.note)}</span>` : ""}
     ${M.LAY ? `<div style="display:flex;align-items:center;gap:8px;font-size:13px"><button type="button" class="btn s" data-act="luResetLay">기본 배치로</button><span class="note">이 쿼터만 자리를 옮겼어요</span></div>` : ""}
     <span class="note">유니폼을 누르면 이 쿼터에 고정하거나 다른 사람으로 바꿀 수 있어요. 끌어서 구역 선을 넘기면 지금 쿼터의 포지션이 바뀌어요. 핀과 하늘색 이름표는 고정, 회색 이름표는 선호 밖 포지션, 주황 유니폼은 골키퍼예요.</span>
     <div style="display:flex;flex-direction:column;gap:8px"><b style="font-size:14px">${q + 1}Q 쉬는 사람</b><div style="display:flex;flex-wrap:wrap;gap:6px">${restP.map((p) => `<button type="button" data-act="luRest" data-id="${p.id}" style="height:36px;padding:0 12px;border:2px dashed #121110;border-radius:10px;font-size:13px;font-weight:700;background:${st.sheet && st.sheet.id === p.id ? "#FCD01A" : "#fff"}">${esc(p.name)}${p.guest ? " (용병)" : ""}</button>`).join("") || '<span class="note" style="font-size:13px">이 쿼터는 모두 뛰어요</span>'}</div></div>
     <div class="card sh" style="overflow:hidden"><div style="display:flex;align-items:center;padding:8px 12px;background:#121110;color:#FBF7EF;font-size:12px;font-weight:700"><span style="flex:1">출전 쿼터</span><span>이번 경기</span></div>${table || '<div class="empty">아직 없어요</div>'}</div>
-    <div style="display:flex;gap:10px"><button type="button" class="btn" style="height:52px;border-radius:14px;font-size:15px" data-act="luPhoto">사진으로 저장</button><button type="button" class="btn y" style="flex:1;height:52px;border-radius:14px;font-size:16px;box-shadow:4px 4px 0 #121110" data-act="luSave">이 라인업 저장</button></div>
-    ${st.note ? `<span class="note">${esc(st.note)}</span>` : ""}
     ${nav(2)}${sheetHtml(M)}
   </div>`;
   };
@@ -110,7 +127,7 @@ export function installLineup(C, H) {
   const bigBtn = (on, off) => `height:60px;display:flex;align-items:center;gap:12px;padding:0 14px 0 10px;border:2px ${off ? "dashed" : "solid"} #121110;border-radius:14px;font-size:16px;font-weight:700;color:#121110;opacity:${off ? 0.4 : 1};background:${on ? "#B8E9EB" : "#fff"};box-shadow:${on || off ? "none" : "3px 3px 0 #121110"}`;
   const iconBox = (bg) => `flex:none;width:38px;height:38px;border:2px solid #121110;border-radius:10px;display:flex;align-items:center;justify-content:center;background:${bg}`;
   const prefOf = (p, c) => (p.p1 === c ? "1선호" : p.p2 === c ? "2선호" : "");
-  const card = (o) => { const short = [...o.code].length >= 4; return `<button type="button" class="lift" data-act="${o.act}" ${o.data} aria-label="${esc(o.name + ", " + o.code + (o.badge ? ", " + o.badge : ""))}" style="position:relative;min-height:108px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;padding:22px 4px 10px;border:2px ${o.rest ? "dashed" : "solid"} #121110;border-radius:12px;background:${o.badge ? "#FFF8D6" : "#fff"}"><span class="kit" style="width:54px;height:50px">${kitSvg(o.rest ? "#FBF7EF" : o.gk ? "#F08A24" : "#FFFFFF", 2.6, o.rest ? "4 3" : "none")}<span class="code" style="padding-top:${short ? 10 : 13}px;font-size:${short ? 10 : /[가-힣]/.test(o.code) ? 11 : [...o.code].length > 2 ? 12 : 14}px;color:${o.rest ? "#9C9488" : "#121110"}">${esc(short ? o.code.slice(0, 2) + "\n" + o.code.slice(2) : o.code)}</span></span><b style="max-width:100%;font-size:13px;line-height:1.25;word-break:keep-all;text-align:center">${esc(o.name)}</b>${o.badge ? `<span style="position:absolute;top:5px;right:5px;font-size:11px;font-weight:700;background:#121110;color:#FBF7EF;border-radius:6px;padding:0 5px;line-height:18px">${o.badge}</span>` : ""}</button>`; };
+  const card = (o) => { const short = [...o.code].length >= 4; return `<button type="button" class="lift" data-act="${o.act}" ${o.data} aria-label="${esc(o.name + ", " + o.code + (o.badge ? ", " + o.badge : ""))}" style="position:relative;min-height:108px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;padding:22px 4px 10px;border:2px ${o.rest ? "dashed" : "solid"} #121110;border-radius:12px;background:${o.badge ? "#FFF8D6" : "#fff"}"><span class="kit" style="width:54px;height:50px">${kitSvg(o.rest ? "#FBF7EF" : o.gk ? "#F08A24" : "#FFFFFF", 2.6, o.rest ? "4 3" : "none")}<span class="code" style="padding-top:${short ? 10 : 13}px;font-size:${short ? 10 : /[가-힣]/.test(o.code) ? 11 : [...o.code].length > 2 ? 12 : 14}px;color:${o.rest ? "var(--mute)" : "#121110"}">${esc(short ? o.code.slice(0, 2) + "\n" + o.code.slice(2) : o.code)}</span></span><b style="max-width:100%;font-size:13px;line-height:1.25;word-break:keep-all;text-align:center">${esc(o.name)}</b>${o.badge ? `<span style="position:absolute;top:5px;right:5px;font-size:11px;font-weight:700;background:#121110;color:#FBF7EF;border-radius:6px;padding:0 5px;line-height:18px">${o.badge}</span>` : ""}</button>`; };
   const rank = (o) => (o.badge === "1선호" ? 2 : o.badge === "2선호" ? 1 : 0);
   function sheetHtml(M) {
     const { st, F, forms, fits, best, fi, q, asg, SL, restP, byId, pins } = M;
@@ -244,6 +261,7 @@ export function installLineup(C, H) {
     }
     cv.toBlob((blob) => {
       if (!blob) { toast("사진을 만들지 못했어요"); return; }
+      if (PV) { pv.photo(blob); return; } // 미리보기는 내려받기가 막혀 있어 화면에 보여준다
       const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "라인업_" + k.ymd + ".png";
       document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
       toast("사진으로 저장했어요");

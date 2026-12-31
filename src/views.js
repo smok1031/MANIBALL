@@ -1,10 +1,11 @@
 // 화면들 (시안 그대로)
 import { install } from "./views2.js";
-import { S, esc, toast, kst, toIso, closesAt, linkOpen, evTitle, linkUrl, inviteUrl, shortUrl, copy, KO, deviceId, errText, route, go, kakaoStart, logout, loadTeams, loadTeam, activePlayers, att, render, api, POS, QN, formsFor, zonesFor, gkLine, build, fitOf, JERSEY, BASE, app } from "./main.js";
+import { S, esc, toast, kst, toIso, closesAt, linkOpen, evTitle, linkUrl, inviteUrl, shortUrl, copy, KO, deviceId, errText, route, go, kakaoStart, logout, loadTeams, loadTeam, activePlayers, att, render, api, PV, loc, POS, QN, formsFor, zonesFor, gkLine, build, fitOf, JERSEY, BASE, app } from "./main.js";
 
 export const V = { after: {} };
 const A = {}; // 누르면 하는 일
 const IN = {}; // 입력하면 하는 일
+const NET = { net: true }; // 서버에 닿지 못함
 
 // ---------- 공통 조각 ----------
 const ICON = {
@@ -108,10 +109,15 @@ A.ntCreate = async (t) => {
 };
 
 // ---------- 운영진 초대 링크 (/j/열쇠) ----------
+// 서버에 닿지 못한 것과 닫힌 링크는 다르게 보여준다
+const netFail = () => `<div role="alert" class="card" style="display:flex;flex-direction:column;align-items:center;gap:12px;padding:32px 16px;text-align:center;border-style:dashed;border-radius:16px"><b class="bh" style="font-size:24px">연결하지 못했어요</b><span style="font-size:15px;line-height:1.5;color:#5B5650">인터넷 연결을 확인해 주세요.<br>링크가 닫힌 것은 아니에요.</span><button type="button" class="btn y full" style="height:52px;font-size:16px" data-act="netRetry">다시 시도</button></div>`;
+A.netRetry = () => { S.inv = null; S.link = null; render(); };
+
 V.invite = async (r) => {
-  if (!S.inv || S.inv.token !== r.token) S.inv = { token: r.token, info: await api.rpc("invite_info", { p_token: r.token }).catch(() => null), name: "", msg: "" };
+  if (!S.inv || S.inv.token !== r.token) S.inv = { token: r.token, info: await api.rpc("invite_info", { p_token: r.token }).catch(() => NET), name: "", msg: "" };
   const I = S.inv, info = I.info;
   const head = `<span style="display:inline-flex">${BRAND(34)}</span>`;
+  if (info === NET) return `<div class="page pad20 nonav">${head}${netFail()}</div>`;
   if (!info) return `<div class="page pad20 nonav">${head}<div class="card" style="padding:28px 16px;text-align:center;border-style:dashed;margin-top:24px"><b class="bh" style="font-size:24px">열 수 없는 링크예요</b><p class="note" style="font-size:14px">링크가 바뀌었을 수 있어요. 운영진에게 새 링크를 받아 주세요.</p></div></div>`;
   const teamCard = `<div class="card sh" style="border-radius:18px;overflow:hidden"><div style="display:flex;align-items:center;gap:14px;padding:18px">${teamLogo(info, 56)}<span style="display:flex;flex-direction:column;gap:2px"><span style="font-size:12px;font-weight:700">초대장</span><b style="font-size:22px">${esc(info.name)}</b><span style="font-size:13px">${info.sport === "futsal" ? "풋살팀" : "축구팀"} 운영진 ${info.admins}명</span></span></div><div style="border-top:2px dotted #121110;margin:0 18px"></div><div style="padding:14px 18px;font-size:14px;line-height:1.55">카카오로 로그인하고 운영진 신청을 남기면, 기존 운영진이 확인한 뒤 운영진이 돼요.</div></div>`;
   if (!S.session) {
@@ -121,9 +127,14 @@ V.invite = async (r) => {
     <button type="button" data-act="kakao" style="width:100%;height:54px;border-radius:12px;background:#FEE500;color:rgba(0,0,0,.85);font:600 16px -apple-system,BlinkMacSystemFont,sans-serif;display:flex;align-items:center;justify-content:center;gap:8px">${ICON.kakao}카카오 로그인</button>
     <span class="note" style="text-align:center">처음 한 번만 하면 다음부터 바로 들어와요. <a href="${BASE}privacy.html" style="text-decoration:underline">개인정보처리방침과 이용약관</a></span></div>`;
   }
-  if (!I.st || I.refresh) { I.st = await api.rpc("join_status", { p_token: r.token }).catch(() => null); I.refresh = false; }
+  if (!I.st || I.refresh) { // 기다리는 화면에서 잠깐 끊긴 것은 전에 받은 상태를 그대로 둔다
+    const got = await api.rpc("join_status", { p_token: r.token }).catch(() => NET);
+    if (got !== NET || !I.st) I.st = got;
+    I.refresh = false;
+  }
   const st = I.st;
-  if (st && st.state === "admin") { S.inv = null; await loadTeams(); history.replaceState(null, "", BASE + "#/t/" + st.team); S.ui = {}; setTimeout(render, 0); return ""; }
+  if (st === NET) { I.st = null; return `<div class="page pad20 nonav">${head}${netFail()}</div>`; }
+  if (st && st.state === "admin") { S.inv = null; await loadTeams(); if (PV) loc.replace("#/t/" + st.team); else history.replaceState(null, "", BASE + "#/t/" + st.team); S.ui = {}; setTimeout(render, 0); return ""; }
   if (st && st.state === "pending") {
     clearTimeout(V._poll); V._poll = setTimeout(() => { if (route().name === "invite" && S.inv) { S.inv.refresh = true; render(); } }, 6000);
     return `<div class="page pad20 nonav">${head}<div class="card sh" style="margin-top:24px;border-radius:18px;padding:28px 20px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px"><span aria-hidden="true" style="width:56px;height:56px;border-radius:50%;border:2px solid #121110;background:#69BA7C;display:flex;align-items:center;justify-content:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#121110" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><b class="bh" style="font-size:24px">운영진 승인을 기다리고 있어요</b><b style="font-size:16px">${esc(info.name)}</b><span style="font-size:14px;line-height:1.6">운영진이 받으면 바로 들어갈 수 있어요. 이 화면은 저절로 새로 고쳐져요.</span><span class="note">거절되거나 신청을 취소하면 남긴 이름도 바로 지워져요.</span><button type="button" class="btn full" style="height:52px;margin-top:6px;background:#FBF7EF" data-act="cancelJoin" data-team="${st.team}">신청 취소</button></div></div>`;
@@ -145,7 +156,7 @@ A.cancelJoin = async (t) => {
 };
 
 // ---------- 나머지 화면 (views2.js) ----------
-install({ V, A, IN, ICON, LOGO, BRAND, teamLogo, back, kitSvg, nav, posTxt, sheet, confirmBox, TAG });
+install({ V, A, IN, NET, netFail, ICON, LOGO, BRAND, teamLogo, back, kitSvg, nav, posTxt, sheet, confirmBox, TAG });
 
 // ---------- 누르기, 입력 ----------
 const root = document.getElementById("app");

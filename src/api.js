@@ -5,7 +5,7 @@ import { SUPABASE_URL, SUPABASE_KEY } from "./config.js";
 let sb = null;
 export let mock = null;
 export async function init() {
-  if (import.meta.env.MODE === "mock") { mock = (await import("./mock.js")).default; return; }
+  if (import.meta.env.MODE === "mock" || import.meta.env.MODE === "preview") { mock = (await import("./mock.js")).default; return; }
   sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
 }
 const chk = ({ data, error }) => { if (error) throw error; return data; };
@@ -19,4 +19,6 @@ export async function ins(table, row) { if (mock) return mock.ins(table, row); r
 export async function upd(table, patch, eqs) { if (mock) return mock.upd(table, patch, eqs); return chk(await apply(sb.from(table).update(patch), eqs).select()); }
 export async function ups(table, row, onConflict) { if (mock) return mock.ups(table, row, onConflict); return chk(await sb.from(table).upsert(row, { onConflict }).select()); }
 export async function del(table, eqs) { if (mock) return mock.del(table, eqs); return chk(await apply(sb.from(table).delete(), eqs)); }
+// 지운 줄을 돌려받는다 (다른 운영진이 먼저 처리했는지 알 때)
+export async function delRows(table, eqs) { if (mock) return mock.del(table, eqs); return chk(await apply(sb.from(table).delete(), eqs).select()); }
 export async function rpc(name, args) { if (mock) return mock.rpc(name, args); return chk(await sb.rpc(name, args)); }

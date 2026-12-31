@@ -1,0 +1,14 @@
+@font-face{font-family:'IBM Plex Sans KR';font-weight:400;font-display:swap;src:url(fonts/IBMPlexSansKR-Regular.woff2) format('woff2')}
+@font-face{font-family:'IBM Plex Sans KR';font-weight:500;font-display:swap;src:url(fonts/IBMPlexSansKR-Medium.woff2) format('woff2')}
+@font-face{font-family:'IBM Plex Sans KR';font-weight:700;font-display:swap;src:url(fonts/IBMPlexSansKR-Bold.woff2) format('woff2')}
+@font-face{font-family:'Barlow Condensed';font-weight:600;font-display:swap;src:url(fonts/barlow-condensed-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Barlow Condensed';font-weight:700;font-display:swap;src:url(fonts/barlow-condensed-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:'Black Han Sans';font-weight:400;font-display:swap;src:url(fonts/BlackHanSans-Regular.woff2) format('woff2')}
+body{color-scheme:light}
+#pvbar{max-width:480px;margin:0 auto;padding:10px 16px;background:#121110;color:#FBF7EF;display:flex;flex-direction:column;gap:8px}
+#pvbar p{margin:0;font-size:13px;line-height:1.4}
+#pvbar div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#pvbar button{min-height:44px;border:2px solid #FBF7EF;border-radius:10px;font-size:13px;font-weight:700;line-height:1.2;color:#FBF7EF}
+#pvbar button[aria-pressed=true]{background:#FCD01A;border-color:#FCD01A;color:#121110}
+.pvphoto{position:fixed;inset:0;z-index:80;overflow:auto;background:#FBF7EF;padding:16px;text-align:center}
+.pvphoto p{font-size:13px}.pvphoto img{width:100%;max-width:640px;border:2px solid #121110}
